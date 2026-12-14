@@ -10,9 +10,9 @@ import (
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
-	"github.com/helderfaris/fitsview/internal/fits"
-	"github.com/helderfaris/fitsview/internal/imaging"
-	"github.com/helderfaris/fitsview/internal/viewer"
+	"github.com/helderfaris/astrolens/internal/fits"
+	"github.com/helderfaris/astrolens/internal/imaging"
+	"github.com/helderfaris/astrolens/internal/viewer"
 	"strconv"
 	"strings"
 )
@@ -44,7 +44,7 @@ type Window struct {
 
 func New(a fyne.App) *Window {
 
-	w := &Window{dispatch: fyne.Do, Window: a.NewWindow("FitsView"), fit: true, jobs: make(chan func(), 1), cancel: func() {}}
+	w := &Window{dispatch: fyne.Do, Window: a.NewWindow("AstroLens"), fit: true, jobs: make(chan func(), 1), cancel: func() {}}
 	go func() {
 		for job := range w.jobs {
 			job()
@@ -64,7 +64,7 @@ func New(a fyne.App) *Window {
 	})
 
 	w.vp = newViewport(w)
-	w.name = widget.NewLabelWithStyle("FitsView", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	w.name = widget.NewLabelWithStyle("AstroLens", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	w.name.Truncation = fyne.TextTruncateEllipsis
 	w.position = widget.NewLabel("—")
 	w.position.Alignment = fyne.TextAlignCenter
@@ -92,7 +92,7 @@ func New(a fyne.App) *Window {
 			w.Content().Refresh()
 		}
 	}
-	right := container.NewHBox(widget.NewButton("Sessão", toggle(strip)), widget.NewButton("Gráfico", toggle(compare)), widget.NewButton("Inspetor", toggle(panel)))
+	right := container.NewHBox(widget.NewButton("Sessão", toggle(strip)), widget.NewButton("Gráfico", toggle(compare)), widget.NewButton("Inspetor", toggle(panel)), widget.NewButtonWithIcon("Sobre", theme.InfoIcon(), w.about))
 	top := container.NewBorder(nil, nil, left, right, w.name)
 	w.brightness, w.contrast = widget.NewSlider(-100, 100), widget.NewSlider(-100, 100)
 	for _, slider := range []*widget.Slider{w.brightness, w.contrast} {

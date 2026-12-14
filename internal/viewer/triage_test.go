@@ -85,3 +85,33 @@ func TestExportCancellationAndMissingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestApproveBatch(t *testing.T) {
+
+	root, dir := t.TempDir(), t.TempDir()
+	r, err := ReadReview(root, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{"a.fit", "b.fit", "c.fit"}
+	if err = r.Set(paths[0], Rejected); err != nil {
+		t.Fatal(err)
+	}
+	if err = r.Set(paths[2], Favorite); err != nil {
+		t.Fatal(err)
+	}
+	if err = r.SetMany(paths[:2], Approved); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := ReadReview(root, dir)
+	if err != nil || len(saved.Select(paths, Approved)) != 2 || saved.Get(paths[2]) != Favorite {
+		t.Fatal(saved, err)
+	}
+	if err = r.SetMany(paths, Approved); err != nil {
+		t.Fatal(err)
+	}
+	saved, err = ReadReview(root, dir)
+	if err != nil || len(saved.Select(paths, Approved)) != 3 {
+		t.Fatal(saved, err)
+	}
+}

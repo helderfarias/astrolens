@@ -1,6 +1,6 @@
-# FitsView
+# AstroLens
 
-Leia README.md, docs/architecture.md, docs/fitsview.md e .agents/skills/software-engineering/SKILL.md antes de alterar o projeto.
+Leia README.md, docs/architecture.md, docs/astrolens.md e .agents/skills/software-engineering/SKILL.md antes de alterar o projeto.
 
 - Aplicativo desktop Go para macOS e Windows. Mantenha o Fyne na entrada e em internal/ui.
 - Preserve os originais e a precisão dos pixels. Teste com dados sintéticos independentes de arquivos pessoais.

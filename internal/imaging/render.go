@@ -1,7 +1,7 @@
 package imaging
 
 import (
-	"github.com/helderfaris/fitsview/internal/fits"
+	"github.com/helderfaris/astrolens/internal/fits"
 	"math"
 	"slices"
 )

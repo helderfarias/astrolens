@@ -1,15 +1,18 @@
-# FitsView 0.1
+# AstroLens 1.0.1
 
 Visualizador desktop de exposições FITS em Go e Fyne. Trabalha localmente e abre os originais apenas para leitura.
+
+[Tutorial ilustrado](docs/tutorial.md) · [Baixar tutorial em PDF](docs/tutorial.pdf)
 
 ## Executar
 
 Use Go 1.26 e compilador C com CGO. No macOS, instale as ferramentas de linha de comando do Xcode. No Windows, use MinGW-w64 com gcc no PATH.
 
 - Desenvolvimento — `go run .` ou `go run . /caminho/imagem.fit`
-- macOS — `make macos` gera `bin/FitsView.app` com assinatura local ad hoc.
-- Windows — `go build -ldflags="-H windowsgui" -o fitsview.exe .` em ambiente Windows.
-- Validação — `make test` e `make race`. Para testar uma exposição local, defina FITSVIEW_SAMPLE com o caminho e rode `go test -v ./internal/fits`.
+- macOS — `make macos` gera `bin/AstroLens.app` com assinatura local ad hoc.
+- Windows x64 — gere o ícone com `windres -I . -i packaging/astrolens.rc -O coff -o icon_windows_amd64.syso` e compile com `go build -ldflags="-H windowsgui" -o astrolens.exe .` em ambiente Windows.
+- Windows x64 a partir do macOS — instale MinGW-w64 com `brew install mingw-w64` e execute `make windows` para gerar `bin/AstroLens.exe` e `bin/AstroLens-Windows-x64.zip` com o ícone incorporado.
+- Validação — `make test` e `make race`. Para testar uma exposição local, defina ASTROLENS_SAMPLE com o caminho e rode `go test -v ./internal/fits`.
 
 ## Inspecionar uma sessão
 
@@ -21,7 +24,7 @@ O histograma usa contagens em escala logarítmica. Ajuste preto e branco e press
 
 Primeira imagem 2D compatível, até 512 MiB de dados de pixels. Sem descompressão ou correção de orientação celeste. O histograma e os níveis automáticos são aproximados para imagens grandes.
 
-[Fluxo da interface](docs/fitsview.md) · [Arquitetura](docs/architecture.md)
+[Fluxo da interface](docs/astrolens.md) · [Arquitetura](docs/architecture.md)
 
 ## Prévia em cores
 
@@ -43,7 +46,7 @@ As métricas são estimativas sobre até 1024 × 1024 pixels centrais. FWHM apar
 
 Use **A** para aprovar, **R** para rejeitar, **F** para favoritar e **U** para voltar ao estado neutro. Cada arquivo tem um único estado. O filtro acima das miniaturas restringe a galeria, o gráfico, as setas e a reprodução. Se o filtro ficar vazio, selecione Todas para rever a sessão.
 
-O FitsView salva as classificações automaticamente em FitsView/reviews no diretório de configuração do usuário. No macOS, fica em ~/Library/Application Support/FitsView/reviews. A associação usa o caminho da pasta e o nome do arquivo. Renomear a pasta ou o arquivo muda essa associação. Substituir um arquivo mantendo o nome mantém a classificação.
+O AstroLens salva as classificações automaticamente em AstroLens/reviews no diretório de configuração do usuário. No macOS, fica em ~/Library/Application Support/AstroLens/reviews. A associação usa o caminho da pasta e o nome do arquivo. Renomear a pasta ou o arquivo muda essa associação. Substituir um arquivo mantendo o nome mantém a classificação.
 
 Em **Exportar…**, selecione uma ou mais categorias da sessão completa, independentemente do filtro. Apenas Aprovadas vem pré-selecionada se disponível. Selecione Favoritas também para incluí-las. Escolha a pasta de destino. O aplicativo copia os FITS originais sem aplicar o stretch e ignora nomes existentes. Cancelar mantém os arquivos já concluídos. Confira o resumo ao final.
 
@@ -56,3 +59,13 @@ Em **Limite**, use o cabeçalho de cada imagem, uma escala fixa em segundos de a
 O limite automático considera toda a sessão, inclusive exposições fora do filtro manual. Com cinco ou mais medidas válidas, usa mediana + 3 × 1,4826 × MAD. MAD é a mediana das distâncias absolutas à mediana. Se MAD for zero, usa 120% da mediana. Com menos de cinco, informe um limite manual. Só valores estritamente superiores são sinalizados. Para voltar ao automático, limpe o campo de máximo.
 
 Compare exposições de uma mesma configuração. O filtro é relativo e pode deixar passar uma sessão inteira fora de foco. A estimativa central por momentos não reproduz o ajuste de PSF do PixInsight. Configurações de FWHM valem até abrir outra sessão. A avaliação não altera a triagem manual nem restringe a exportação por categoria.
+
+### Aprovação em lote
+
+Clique em **Aprovar todas…** abaixo dos atalhos de triagem. Se o filtro exibir parte da sessão, escolha entre o filtro atual e a sessão inteira. Sem resultados no filtro, só a sessão inteira fica disponível. Confira as contagens antes de confirmar. A operação substitui as classificações das exposições selecionadas, incluindo favoritas e rejeitadas, sem modificar os arquivos FITS.
+
+### Possível rastro
+
+Uma faixa rosa dentro da barra indica fontes alongadas com orientação semelhante na região central. Clique na barra para inspecionar a imagem ou selecione **Possível rastro** no segundo filtro. O alerta independe do FWHM e da classificação manual. As suspeitas ficam fora de **Dentro do limite** e, após a análise, a aprovação em lote as ignora por padrão. Marque **Incluir possíveis rastros** para incluí-las.
+
+A análise não altera aprovações anteriores. Antes de exportar, revise as suspeitas já aprovadas. A ausência do alerta não garante estrelas redondas, especialmente em campos com poucas estrelas ou com rastros só nas bordas.

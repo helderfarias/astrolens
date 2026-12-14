@@ -58,15 +58,22 @@ func (r Review) Get(path string) Rating {
 
 func (r *Review) Set(path string, value Rating) error {
 
+	return r.SetMany([]string{path}, value)
+}
+
+func (r *Review) SetMany(paths []string, value Rating) error {
+
 	if r.file == "" {
 		return errors.New("triagem indisponível")
 	}
 	ratings := maps.Clone(r.ratings)
-	name := filepath.Base(path)
-	if value == Neutral {
-		delete(ratings, name)
-	} else {
-		ratings[name] = value
+	for _, path := range paths {
+		name := filepath.Base(path)
+		if value == Neutral {
+			delete(ratings, name)
+		} else {
+			ratings[name] = value
+		}
 	}
 
 	dir := filepath.Dir(r.file)

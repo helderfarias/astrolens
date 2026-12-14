@@ -13,7 +13,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/helderfaris/fitsview/internal/viewer"
+	"github.com/helderfaris/astrolens/internal/viewer"
 )
 
 var categories = []struct {
@@ -33,7 +33,7 @@ type triage struct {
 	visible                             []int
 	filter                              *widget.Select
 	buttons                             []*widget.Button
-	export                              *widget.Button
+	export, approveAll                  *widget.Button
 	exporting, closed, closeAfterExport bool
 	cancelExport                        context.CancelFunc
 }
@@ -41,7 +41,7 @@ type triage struct {
 func (w *Window) triageControls() fyne.CanvasObject {
 
 	if root, err := os.UserConfigDir(); err == nil {
-		w.configDir = filepath.Join(root, "FitsView", "reviews")
+		w.configDir = filepath.Join(root, "AstroLens", "reviews")
 	}
 	options := []string{"Todas"}
 	grid := container.NewGridWithColumns(2)
@@ -63,7 +63,9 @@ func (w *Window) triageControls() fyne.CanvasObject {
 	w.export = widget.NewButton("Exportar…", w.chooseExport)
 	w.export.Disable()
 
-	return container.NewVBox(grid, w.export)
+	w.approveAll = widget.NewButton("Aprovar todas…", w.confirmApproval)
+	w.approveAll.Disable()
+	return container.NewVBox(grid, w.approveAll, w.export)
 }
 
 func (w *Window) rating(i int) viewer.Rating {
@@ -86,8 +88,10 @@ func (w *Window) updateMark() {
 	}
 	if len(w.rows) == 0 || w.exporting {
 		w.export.Disable()
+		w.approveAll.Disable()
 	} else {
 		w.export.Enable()
+		w.approveAll.Enable()
 	}
 }
 
@@ -201,7 +205,7 @@ func (w *Window) copyFiles(paths []string, dst string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	w.cancelExport = cancel
 	w.SetCloseIntercept(func() {
-		dialog.NewConfirm("Exportação em andamento", "Cancelar as cópias restantes e fechar o FitsView?", func(ok bool) {
+		dialog.NewConfirm("Exportação em andamento", "Cancelar as cópias restantes e fechar o AstroLens?", func(ok bool) {
 			if ok {
 				cancel()
 				w.closeAfterExport = true
@@ -254,4 +258,80 @@ func (w *Window) copyFiles(paths []string, dst string) {
 			dialog.ShowInformation(title, msg, w)
 		})
 	}()
+}
+
+func (w *Window) confirmApproval() {
+
+	if len(w.rows) == 0 {
+		return
+	}
+	w.stopPlay()
+	all := w.session.Paths
+	visible := make([]string, 0, len(w.visible))
+	for _, i := range w.visible {
+		visible = append(visible, all[i])
+	}
+
+	suspects := map[string]bool{}
+	for i, r := range w.rows {
+		if r.quality.Trailed {
+			suspects[all[i]] = true
+		}
+	}
+	scopePaths := all
+	var selected []string
+	include := widget.NewCheck("Incluir possíveis rastros", nil)
+	summary := widget.NewLabel("")
+	update := func() {
+		selected = nil
+		for _, path := range scopePaths {
+			if include.Checked || !suspects[path] {
+				selected = append(selected, path)
+			}
+		}
+		changed := len(selected) - len(w.ratings.Select(selected, viewer.Approved))
+		rejected := len(w.ratings.Select(selected, viewer.Rejected))
+		favorites := len(w.ratings.Select(selected, viewer.Favorite))
+		summary.SetText(fmt.Sprintf("Exposições selecionadas: %d   ·   Alterações: %d\nRejeitadas que passarão a aprovadas: %d\nFavoritas que passarão a aprovadas: %d", len(selected), changed, rejected, favorites))
+	}
+	content := container.NewVBox()
+	if len(visible) > 0 && len(visible) < len(all) {
+		scope := widget.NewRadioGroup([]string{"Somente o filtro atual", "Sessão inteira"}, nil)
+		scope.Required = true
+		scope.OnChanged = func(option string) {
+			scopePaths = all
+			if option == scope.Options[0] {
+				scopePaths = visible
+			}
+			update()
+		}
+		scope.SetSelected(scope.Options[0])
+		content.Add(scope)
+	} else {
+		content.Add(widget.NewLabel("Sessão inteira"))
+	}
+	if len(suspects) > 0 {
+		include.OnChanged = func(bool) { update() }
+		content.Add(include)
+	}
+	if !w.ready {
+		content.Add(widget.NewLabel("Análise incompleta. Ainda pode haver rastros sem identificação."))
+	}
+	update()
+	content.Add(summary)
+	dialog.NewCustomConfirm("Aprovar todas as exposições?", "Aprovar", "Cancelar", content, func(ok bool) {
+		if !ok || !slices.Equal(w.session.Paths, all) {
+			return
+		}
+		if len(selected) == 0 {
+			dialog.ShowInformation("Aprovação", "Nenhuma exposição selecionada.", w)
+			return
+		}
+		if err := w.ratings.SetMany(selected, viewer.Approved); err != nil {
+			dialog.ShowError(err, w)
+			return
+		}
+		w.Canvas().Unfocus()
+		w.refilter()
+	}, w).Show()
 }

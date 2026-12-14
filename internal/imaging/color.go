@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/helderfaris/fitsview/internal/fits"
+	"github.com/helderfaris/astrolens/internal/fits"
 )
 
 type Mosaic [4]int

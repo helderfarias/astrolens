@@ -1,9 +1,9 @@
 ---
 name: software-engineering
-description: Implementar e validar comportamentos observáveis do FitsView em Go e Fyne.
+description: Implementar e validar comportamentos observáveis do AstroLens em Go e Fyne.
 ---
 
-# Engenharia do FitsView
+# Engenharia do AstroLens
 
 Leia AGENTS.md e identifique o comportamento solicitado e os limites da alteração.
 

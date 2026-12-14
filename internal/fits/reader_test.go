@@ -36,9 +36,9 @@ func TestUnsigned(t *testing.T) {
 
 func TestLocalExposure(t *testing.T) {
 
-	path := os.Getenv("FITSVIEW_SAMPLE")
+	path := os.Getenv("ASTROLENS_SAMPLE")
 	if path == "" {
-		t.Skip("set FITSVIEW_SAMPLE to check a local image")
+		t.Skip("set ASTROLENS_SAMPLE to check a local image")
 	}
 	f, err := Open(path)
 	if err != nil {

@@ -15,9 +15,9 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
-	"github.com/helderfaris/fitsview/internal/fits"
-	"github.com/helderfaris/fitsview/internal/imaging"
-	"github.com/helderfaris/fitsview/internal/viewer"
+	"github.com/helderfaris/astrolens/internal/fits"
+	"github.com/helderfaris/astrolens/internal/imaging"
+	"github.com/helderfaris/astrolens/internal/viewer"
 	"slices"
 )
 
@@ -30,6 +30,7 @@ type exposure struct {
 }
 
 type review struct {
+	trailLegend *canvas.Text
 	focusReview
 	triage
 	rows                        []exposure
@@ -180,6 +181,9 @@ func (w *Window) filmstrip() fyne.CanvasObject {
 				}
 			}
 		}
+		if row.quality.Trailed {
+			label = "⚠ Possível rastro"
+		}
 		parts[2].(*widget.Label).SetText(label)
 	}
 	w.list.ExtendBaseWidget(w.list)
@@ -271,7 +275,9 @@ func (w *Window) inspect() {
 		}
 		text += fmt.Sprintf("\nEscala       %.4f ″/px", scale)
 	}
-	if w.ready {
+	if q.Trailed {
+		text += fmt.Sprintf("\nRastro? %d/%d alinhadas", q.Aligned, q.Sources)
+	} else if w.ready {
 		text += "\n" + w.format(w.value(r)) + " · " + w.status(r)
 	}
 	w.summary.SetText(text)
@@ -313,6 +319,8 @@ func (t *timeline) Tapped(e *fyne.PointEvent) {
 	}
 }
 
+var trailPink = color.RGBA{255, 80, 179, 255}
+
 func (w *Window) comparison() fyne.CanvasObject {
 
 	t := &timeline{owner: w, img: canvas.NewImageFromImage(image.NewRGBA(image.Rect(0, 0, 1, 1)))}
@@ -321,14 +329,27 @@ func (w *Window) comparison() fyne.CanvasObject {
 	w.chart = t
 	w.metric = &widget.Select{Options: []string{"FWHM", "Excentricidade", "SNR", "Estrelas", "Fundo", "Ruído"}, PlaceHolder: "Métrica", OnChanged: func(string) { w.updateChart() }}
 	w.metric.ExtendBaseWidget(w.metric)
+	w.trailLegend = canvas.NewText("", trailPink)
+	w.trailLegend.TextStyle = fyne.TextStyle{Bold: true}
 	w.metric.SetSelected("FWHM")
 
-	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(w.metric, w.configure, w.measurements), nil, w.caption), t)
+	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(w.metric, w.configure, w.measurements), container.NewGridWrap(fyne.NewSize(184, 36), container.NewCenter(w.trailLegend)), w.caption), t)
 }
 
 func (w *Window) updateChart() {
 
 	n := len(w.visible)
+	suspects := 0
+	for _, idx := range w.visible {
+		if w.rows[idx].quality.Trailed {
+			suspects++
+		}
+	}
+	w.trailLegend.Text = ""
+	if suspects > 0 {
+		w.trailLegend.Text = fmt.Sprintf("▰  Possíveis rastros · %d", suspects)
+	}
+	w.trailLegend.Refresh()
 	if n == 0 {
 		w.progress.SetText("Exposições")
 		w.chart.img.Image = image.NewRGBA(image.Rect(0, 0, 1, 1))
@@ -384,25 +405,36 @@ func (w *Window) updateChart() {
 				c = color.RGBA{255, 129, 45, 255}
 			}
 		}
+
 		if idx == w.session.Index {
 			c = color.RGBA{63, 228, 202, 255}
 		}
 		if w.rows[idx].thumb == nil && !w.rows[idx].failed {
 			continue
 		}
-		h := 3
+		h := 11
 		if peak > 0 {
-			h += int(math.Round(74 * (max(0, v) / peak)))
+			h += int(math.Round(66 * (max(0, v) / peak)))
 		}
 		a, b := i*width/n, (i+1)*width/n
 		for x := a; x < max(a+1, b-max(1, (b-a)/6)); x++ {
 			for y := 80 - h; y < 80; y++ {
 				img.SetRGBA(x, y, c)
 			}
+			// Keep the measurement and selection color above a dedicated warning band.
+			if w.rows[idx].quality.Trailed {
+				for y := 70; y < 79; y++ {
+					marker := trailPink
+					if y == 70 || y == 78 {
+						marker = color.RGBA{40, 10, 35, 255}
+					}
+					img.SetRGBA(x, y, marker)
+				}
+			}
 		}
 	}
 	if w.metric.Selected == "FWHM" && w.limit > 0 {
-		y := 77 - int(math.Round(74*w.limit/peak))
+		y := 69 - int(math.Round(66*w.limit/peak))
 		for x := 0; x < width; x++ {
 			if x%12 < 8 {
 				img.SetRGBA(x, y, color.RGBA{255, 190, 99, 255})

@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/helderfaris/fitsview/internal/imaging"
+	"github.com/helderfaris/astrolens/internal/imaging"
 )
 
 func (w *Window) colorStats() *imaging.ColorStats {

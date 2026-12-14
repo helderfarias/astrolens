@@ -1,4 +1,4 @@
-module github.com/helderfaris/fitsview
+module github.com/helderfaris/astrolens
 
 go 1.26.0
 

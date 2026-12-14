@@ -5,7 +5,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
 	"github.com/astrogo/fitsio"
-	"github.com/helderfaris/fitsview/internal/viewer"
+	"github.com/helderfaris/astrolens/internal/viewer"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -22,6 +22,9 @@ func TestWindow(t *testing.T) {
 	defer w.Close()
 	w.Show()
 	w.Resize(fyne.NewSize(1152, 720))
+	if w.Title() != "AstroLens" || w.name.Text != "AstroLens" {
+		t.Fatalf("unexpected branding: %s", w.Title())
+	}
 
 	if w.vp.w < 500 || w.vp.h < 300 {
 		t.Fatalf("viewport %dx%d", w.vp.w, w.vp.h)
@@ -95,7 +98,7 @@ func TestReplacePendingFrame(t *testing.T) {
 
 func TestGalleryPreview(t *testing.T) {
 
-	path := os.Getenv("FITSVIEW_GALLERY")
+	path := os.Getenv("ASTROLENS_GALLERY")
 	if path == "" {
 		t.Skip("local preview")
 	}

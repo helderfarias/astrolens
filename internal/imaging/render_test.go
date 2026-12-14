@@ -2,7 +2,7 @@ package imaging
 
 import (
 	"github.com/astrogo/fitsio"
-	"github.com/helderfaris/fitsview/internal/fits"
+	"github.com/helderfaris/astrolens/internal/fits"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -85,7 +85,7 @@ func TestBayerPreview(t *testing.T) {
 
 func TestLocalColor(t *testing.T) {
 
-	path := os.Getenv("FITSVIEW_COLOR_SAMPLE")
+	path := os.Getenv("ASTROLENS_COLOR_SAMPLE")
 	if path == "" {
 		t.Skip("optional local Bayer image")
 	}
@@ -109,8 +109,8 @@ func TestLocalColor(t *testing.T) {
 	if n == 0 {
 		t.Fatal("monochrome preview")
 	}
-	if dir := os.Getenv("FITSVIEW_TEST_PREVIEW"); dir != "" {
-		out, err := os.CreateTemp(dir, "fitsview-*.png")
+	if dir := os.Getenv("ASTROLENS_TEST_PREVIEW"); dir != "" {
+		out, err := os.CreateTemp(dir, "astrolens-*.png")
 		if err != nil {
 			t.Fatal(err)
 		}

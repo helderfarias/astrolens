@@ -12,7 +12,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/helderfaris/fitsview/internal/imaging"
+	"github.com/helderfaris/astrolens/internal/imaging"
 )
 
 const (
@@ -20,6 +20,7 @@ const (
 	broad     = "Acima do limite"
 	narrow    = "Dentro do limite"
 	unknown   = "Sem medição"
+	trails    = "Possível rastro"
 )
 
 type focusReview struct {
@@ -71,6 +72,9 @@ func (a *focusReview) status(r exposure) string {
 	if r.failed {
 		return "Erro de leitura"
 	}
+	if r.quality.Trailed {
+		return trails
+	}
 	if r.quality.Stars == 0 {
 		return unknown
 	}
@@ -92,7 +96,9 @@ func (a *focusReview) matches(r exposure) bool {
 	switch a.mode.Selected {
 	case unknown:
 		return a.value(r) == 0
-	case narrow, broad:
+	case broad:
+		return a.limit > 0 && a.value(r) > a.limit
+	case narrow, trails:
 		return a.status(r) == a.mode.Selected
 	}
 	return true
@@ -108,7 +114,7 @@ func (a *focusReview) format(v float64) string {
 func (w *Window) focusControls() fyne.CanvasObject {
 
 	a := &w.focusReview
-	a.mode = &widget.Select{Options: []string{allWidths, broad, narrow, unknown}, Selected: allWidths, PlaceHolder: "FWHM", OnChanged: func(string) {
+	a.mode = &widget.Select{Options: []string{allWidths, broad, narrow, trails, unknown}, Selected: allWidths, PlaceHolder: "FWHM", OnChanged: func(string) {
 		if len(w.rows) > 0 {
 			w.stopPlay()
 			w.Canvas().Unfocus()
@@ -176,9 +182,9 @@ func (w *Window) calculateFocus() {
 		summary = "Defina um limite de FWHM"
 	}
 	a.caption.SetText(summary)
-	opts := []string{allWidths, broad, narrow, unknown}
+	opts := []string{allWidths, broad, narrow, trails, unknown}
 	if a.limit == 0 {
-		opts = []string{allWidths, unknown}
+		opts = []string{allWidths, trails, unknown}
 	}
 	a.mode.Options = opts
 	a.mode.Enable()

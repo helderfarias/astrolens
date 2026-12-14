@@ -7,7 +7,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
-	"github.com/helderfaris/fitsview/internal/imaging"
+	"github.com/helderfaris/astrolens/internal/imaging"
 	"image"
 	"image/color"
 	"math"

@@ -1,4 +1,4 @@
-# FitsView 0.1
+# AstroLens 1.0.1
 
 ## Fluxo de inspeção
 

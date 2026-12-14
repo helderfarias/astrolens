@@ -4,10 +4,12 @@ import (
 	"math"
 	"slices"
 
-	"github.com/helderfaris/fitsview/internal/fits"
+	"github.com/helderfaris/astrolens/internal/fits"
 )
 
 type Quality struct {
+	Trailed                           bool
+	Aligned, Sources                  int
 	Stars                             int
 	FWHM, Ecc, SNR, Background, Noise float64
 }
@@ -52,6 +54,8 @@ func measure(w, h int, at func(int, int) float64) Quality {
 		sample[i] = math.Abs(v - q.Background)
 	}
 	q.Noise = 1.4826 * median(sample)
+	q.Aligned, q.Sources = detectTrails(w, h, data)
+	q.Trailed = q.Aligned >= 3 && q.Aligned*3 >= q.Sources
 	if q.Noise == 0 {
 		return q
 	}

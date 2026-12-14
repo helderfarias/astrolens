@@ -22,3 +22,5 @@ A estimativa de ruído usa 1,4826 vezes o desvio absoluto mediano na região cen
 ## Triagem
 
 O índice da sessão identifica a exposição original. A lista de índices visíveis liga filtro, miniaturas, reprodução e barras. A classificação fica separada das miniaturas atualizadas em segundo plano. Um JSON por pasta é substituído após gravar o arquivo temporário. A exportação captura os caminhos escolhidos e cria cada destino de forma exclusiva. O cancelamento é verificado entre blocos de até 4 MiB.
+
+A detecção de rastros usa componentes conexos independentes da janela de FWHM. Aplica um limiar local por blocos de 64 pixels e calcula os eixos de cada componente por momentos geométricos. O alerta exige pelo menos três fontes alongadas com eixos alinhados em cerca de 15 graus de tolerância, representando pelo menos um terço das fontes candidatas. É uma heurística de revisão e pode sinalizar estruturas não estelares.
