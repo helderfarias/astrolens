@@ -119,8 +119,10 @@ func TestGalleryPreview(t *testing.T) {
 		}
 	}
 	w.stopScan()
-	w.rate(viewer.Approved)
-	t.Log(w.vp.Size(), w.summary.Text)
+	t.Log(w.vp.Size(), w.summary.Text, w.caption.Text, w.center, len(w.rows))
+	if !w.ready {
+		t.Fatal("unfinished measurements")
+	}
 	out, err := os.CreateTemp("/private/tmp", "gallery-*.png")
 	if err != nil {
 		t.Fatal(err)
@@ -128,6 +130,16 @@ func TestGalleryPreview(t *testing.T) {
 	defer out.Close()
 	t.Log(out.Name())
 	if err = png.Encode(out, w.Canvas().Capture()); err != nil {
+		t.Fatal(err)
+	}
+	w.measurementTable()
+	table, err := os.CreateTemp("/private/tmp", "measurements-*.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer table.Close()
+	t.Log(table.Name())
+	if err = png.Encode(table, w.Canvas().Capture()); err != nil {
 		t.Fatal(err)
 	}
 }

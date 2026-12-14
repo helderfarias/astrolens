@@ -43,6 +43,7 @@ func (w *Window) Open(path string) {
 		w.stopScan()
 	}
 	w.rows = nil
+	w.resetFocus()
 	w.visible = nil
 	w.filter.SetSelected("Todas")
 	w.hist.Show()
@@ -128,8 +129,14 @@ func (w *Window) load(path string, browse bool) {
 			i := session.Index
 
 			w.rows[i] = row
+			if !w.ready {
+				w.calculateFocus()
+			}
 			w.name.SetText(filepath.Base(path))
 			w.refilter()
+			if w.session.Index != i {
+				return
+			}
 			if err != nil {
 				w.message.SetText(err.Error())
 				w.schedule()

@@ -112,7 +112,7 @@ func (w *Window) refilter() {
 	w.visible = nil
 	for j := range w.rows {
 		filter := w.filter.SelectedIndex()
-		if filter <= 0 || w.rating(j) == categories[filter-1].state {
+		if (filter <= 0 || w.rating(j) == categories[filter-1].state) && w.matches(w.rows[j]) {
 			w.visible = append(w.visible, j)
 		}
 	}

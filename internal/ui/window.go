@@ -213,7 +213,7 @@ func (w *Window) panel() fyne.CanvasObject {
 	title := func(s string) *widget.Label {
 		return widget.NewLabelWithStyle(s, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	}
-	overview := container.NewVBox(title("Histograma"), w.hist, w.debayer, container.NewGridWithColumns(2, auto, reset), widget.NewSeparator(), title("Qualidade · centro"), container.NewGridWrap(fyne.NewSize(256, 94), w.summary), widget.NewSeparator(), title("Dados FITS"), container.NewGridWrap(fyne.NewSize(256, 172), w.metadata))
+	overview := container.NewVBox(title("Histograma"), w.hist, w.debayer, container.NewGridWithColumns(2, auto, reset), widget.NewSeparator(), title("Qualidade · centro"), container.NewGridWrap(fyne.NewSize(256, 128), w.summary), widget.NewSeparator(), title("Dados FITS"), container.NewGridWrap(fyne.NewSize(256, 172), w.metadata))
 
 	tabs := container.NewAppTabs(container.NewTabItem("Visão", container.NewVScroll(overview)), container.NewTabItem("Níveis", container.NewVScroll(levels)), container.NewTabItem("FITS", header))
 	return container.NewBorder(nil, nil, nil, nil, tabs)

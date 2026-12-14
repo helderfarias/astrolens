@@ -22,13 +22,15 @@ import (
 )
 
 type exposure struct {
-	thumb   *image.RGBA
-	quality imaging.Quality
-	filter  string
-	failed  bool
+	pitch, focal float64
+	thumb        *image.RGBA
+	quality      imaging.Quality
+	filter       string
+	failed       bool
 }
 
 type review struct {
+	focusReview
 	triage
 	rows                        []exposure
 	list                        *thumbnailList
@@ -55,7 +57,7 @@ func preview(ctx context.Context, f *fits.Frame, s imaging.Stats) exposure {
 		return exposure{}
 	}
 
-	return exposure{thumb: img, quality: imaging.Inspect(f), filter: f.Keys["FILTER"]}
+	return exposure{pitch: number(f.Keys["XPIXSZ"]), focal: number(f.Keys["FOCALLEN"]), thumb: img, quality: imaging.Inspect(f), filter: f.Keys["FILTER"]}
 }
 
 func (w *Window) scan() {
@@ -86,6 +88,9 @@ func (w *Window) scan() {
 				if w.rows[i].thumb == nil {
 
 					w.rows[i] = row
+					if !w.ready {
+						w.calculateFocus()
+					}
 					if pos, ok := slices.BinarySearch(w.visible, i); ok {
 						w.list.RefreshItem(pos)
 					}
@@ -169,7 +174,10 @@ func (w *Window) filmstrip() fyne.CanvasObject {
 		} else if row.thumb != nil {
 			label = fmt.Sprintf("%s  ★ %d", row.filter, row.quality.Stars)
 			if row.quality.Stars > 0 {
-				label += fmt.Sprintf("  %.1f px", row.quality.FWHM)
+				label += "  " + w.format(w.value(row))
+				if w.status(row) == broad {
+					label = "▲ " + label
+				}
 			}
 		}
 		parts[2].(*widget.Label).SetText(label)
@@ -181,7 +189,7 @@ func (w *Window) filmstrip() fyne.CanvasObject {
 			w.selectFrame(w.visible[pos])
 		}
 	}
-	return container.NewBorder(container.NewVBox(w.progress, w.filter), controls, nil, nil, w.list)
+	return container.NewBorder(container.NewVBox(w.progress, w.filter, w.focusControls()), controls, nil, nil, w.list)
 }
 
 func (w *Window) folder() {
@@ -255,6 +263,17 @@ func (w *Window) inspect() {
 	if q.Stars > 0 {
 		text += fmt.Sprintf("\nFWHM         %.2f px\nExcentric.   %.3f\nSNR de pico  %.1f", q.FWHM, q.Ecc, q.SNR)
 	}
+	r := w.rows[w.session.Index]
+	if r.plateScale() > 0 || w.scale > 0 {
+		scale := r.plateScale()
+		if w.scale > 0 {
+			scale = w.scale
+		}
+		text += fmt.Sprintf("\nEscala       %.4f ″/px", scale)
+	}
+	if w.ready {
+		text += "\n" + w.format(w.value(r)) + " · " + w.status(r)
+	}
 	w.summary.SetText(text)
 	info := ""
 	for _, k := range []string{"OBJECT", "FILTER", "EXPTIME", "GAIN", "CCD-TEMP", "INSTRUME", "TELESCOP", "DATE-OBS"} {
@@ -304,7 +323,7 @@ func (w *Window) comparison() fyne.CanvasObject {
 	w.metric.ExtendBaseWidget(w.metric)
 	w.metric.SetSelected("FWHM")
 
-	return container.NewVBox(container.NewHBox(widget.NewLabelWithStyle("Comparar", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}), w.metric), t)
+	return container.NewVBox(container.NewBorder(nil, nil, container.NewHBox(w.metric, w.configure, w.measurements), nil, w.caption), t)
 }
 
 func (w *Window) updateChart() {
@@ -327,7 +346,7 @@ func (w *Window) updateChart() {
 		q := r.quality
 		switch w.metric.Selected {
 		case "FWHM":
-			values[i] = q.FWHM
+			values[i] = w.value(r)
 		case "Excentricidade":
 			values[i] = q.Ecc
 		case "SNR":
@@ -342,6 +361,9 @@ func (w *Window) updateChart() {
 		peak = max(peak, values[i])
 	}
 	w.progress.SetText(fmt.Sprintf("Sessão   %d / %d", done, n))
+	if w.metric.Selected == "FWHM" {
+		peak = max(peak, w.limit)
+	}
 	width := max(800, min(n*20, 2400))
 	img := image.NewRGBA(image.Rect(0, 0, width, 80))
 	for i, v := range values {
@@ -354,6 +376,13 @@ func (w *Window) updateChart() {
 			c = color.RGBA{244, 91, 98, 255}
 		case viewer.Favorite:
 			c = color.RGBA{255, 187, 68, 255}
+		}
+		if w.metric.Selected == "FWHM" {
+			if v == 0 {
+				c = color.RGBA{130, 130, 140, 255}
+			} else if w.limit > 0 && v > w.limit {
+				c = color.RGBA{255, 129, 45, 255}
+			}
 		}
 		if idx == w.session.Index {
 			c = color.RGBA{63, 228, 202, 255}
@@ -369,6 +398,14 @@ func (w *Window) updateChart() {
 		for x := a; x < max(a+1, b-max(1, (b-a)/6)); x++ {
 			for y := 80 - h; y < 80; y++ {
 				img.SetRGBA(x, y, c)
+			}
+		}
+	}
+	if w.metric.Selected == "FWHM" && w.limit > 0 {
+		y := 77 - int(math.Round(74*w.limit/peak))
+		for x := 0; x < width; x++ {
+			if x%12 < 8 {
+				img.SetRGBA(x, y, color.RGBA{255, 190, 99, 255})
 			}
 		}
 	}

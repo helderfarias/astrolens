@@ -46,3 +46,13 @@ Use **A** para aprovar, **R** para rejeitar, **F** para favoritar e **U** para v
 O FitsView salva as classificações automaticamente em FitsView/reviews no diretório de configuração do usuário. No macOS, fica em ~/Library/Application Support/FitsView/reviews. A associação usa o caminho da pasta e o nome do arquivo. Renomear a pasta ou o arquivo muda essa associação. Substituir um arquivo mantendo o nome mantém a classificação.
 
 Em **Exportar…**, selecione uma ou mais categorias da sessão completa, independentemente do filtro. Apenas Aprovadas vem pré-selecionada se disponível. Selecione Favoritas também para incluí-las. Escolha a pasta de destino. O aplicativo copia os FITS originais sem aplicar o stretch e ignora nomes existentes. Cancelar mantém os arquivos já concluídos. Confira o resumo ao final.
+
+## Filtrar por FWHM
+
+Após a análise, escolha **Acima do limite** no segundo filtro da galeria. As barras laranja indicam exposições para revisão e a linha tracejada mostra o limite. A seleção atual continua turquesa. **Sem medição** agrupa arquivos sem estrelas detectadas, sem escala utilizável ou com erro de leitura. Consulte **Medições** para distinguir os casos, ordenar a sessão e abrir uma imagem. Selecionar uma linha limpa os filtros da galeria.
+
+Em **Limite**, use o cabeçalho de cada imagem, uma escala fixa em segundos de arco por pixel ou pixels. A escala é 206,265 × XPIXSZ (µm efetivos) / FOCALLEN (mm). O cálculo pressupõe que XPIXSZ já inclui o binning. O FWHM angular é a largura em pixels multiplicada pela escala. Sem dados de escala na sessão, o padrão é pixels.
+
+O limite automático considera toda a sessão, inclusive exposições fora do filtro manual. Com cinco ou mais medidas válidas, usa mediana + 3 × 1,4826 × MAD. MAD é a mediana das distâncias absolutas à mediana. Se MAD for zero, usa 120% da mediana. Com menos de cinco, informe um limite manual. Só valores estritamente superiores são sinalizados. Para voltar ao automático, limpe o campo de máximo.
+
+Compare exposições de uma mesma configuração. O filtro é relativo e pode deixar passar uma sessão inteira fora de foco. A estimativa central por momentos não reproduz o ajuste de PSF do PixInsight. Configurações de FWHM valem até abrir outra sessão. A avaliação não altera a triagem manual nem restringe a exportação por categoria.
