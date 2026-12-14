@@ -1,0 +1,48 @@
+# FitsView 0.1
+
+Visualizador desktop de exposições FITS em Go e Fyne. Trabalha localmente e abre os originais apenas para leitura.
+
+## Executar
+
+Use Go 1.26 e compilador C com CGO. No macOS, instale as ferramentas de linha de comando do Xcode. No Windows, use MinGW-w64 com gcc no PATH.
+
+- Desenvolvimento — `go run .` ou `go run . /caminho/imagem.fit`
+- macOS — `make macos` gera `bin/FitsView.app` com assinatura local ad hoc.
+- Windows — `go build -ldflags="-H windowsgui" -o fitsview.exe .` em ambiente Windows.
+- Validação — `make test` e `make race`. Para testar uma exposição local, defina FITSVIEW_SAMPLE com o caminho e rode `go test -v ./internal/fits`.
+
+## Inspecionar uma sessão
+
+Arraste um arquivo ou use Abrir. Use ↑ ou ← para abrir a exposição anterior e ↓ ou → para abrir a próxima na lista filtrada. Use a roda ou o trackpad para ampliar e arraste para deslocar. Ajustar reenquadra e 1:1 usa a escala da tela. O cursor lê a amostra física original.
+
+O histograma usa contagens em escala logarítmica. Ajuste preto e branco e pressione Enter ou Aplicar. Marque Fixar níveis para comparar exposições. Automático recalcula os limites com as estatísticas da imagem atual.
+
+## Limites
+
+Primeira imagem 2D compatível, até 512 MiB de dados de pixels. Sem descompressão ou correção de orientação celeste. O histograma e os níveis automáticos são aproximados para imagens grandes.
+
+[Fluxo da interface](docs/fitsview.md) · [Arquitetura](docs/architecture.md)
+
+## Prévia em cores
+
+Com BAYERPAT RGGB, GRBG, GBRG ou BGGR, a prévia inicia em cores. Desmarque **Cor · Debayer** para ver o mosaico RAW. Sem um padrão reconhecido, a visualização continua monocromática.
+
+**Auto** ajusta os níveis e o tom médio da prévia em cores. **Reset** usa uma curva linear e os extremos amostrados. Os controles deslizantes ajustam os níveis ao redor da faixa automática. Use os campos numéricos para limites fora dessa faixa.
+
+O histograma RGB representa as amostras do sensor após compensação do fundo. O ajuste visual não substitui calibração fotométrica. O valor sob o cursor continua sendo a amostra original.
+
+## Comparar exposições
+
+Escolha Pasta ou arraste uma pasta. Abrir um arquivo também inicia a análise dos FITS da pasta. A coluna Sessão mostra o progresso e as miniaturas. Clique numa miniatura ou barra para navegar. Reproduzir avança a cada segundo após renderizar. Verde indica aprovação, vermelho indica rejeição e amarelo indica uma favorita. A barra turquesa indica a seleção atual.
+
+Os botões Sessão, Gráfico e Inspetor recolhem painéis. Na aba Visão, Auto restaura brilho e stretch. Níveis permite ajustes numéricos e FITS pesquisa o cabeçalho.
+
+As métricas são estimativas sobre até 1024 × 1024 pixels centrais. FWHM aparece em pixels. Excentricidade próxima de zero indica formas mais circulares. SNR de pico usa o excesso sobre o céu local dividido pelo ruído estimado. Uma barra mínima pode indicar ausência de estrelas detectáveis. Compare arquivos de mesma câmera, escala e filtro. A triagem é manual.
+
+## Triagem e exportação
+
+Use **A** para aprovar, **R** para rejeitar, **F** para favoritar e **U** para voltar ao estado neutro. Cada arquivo tem um único estado. O filtro acima das miniaturas restringe a galeria, o gráfico, as setas e a reprodução. Se o filtro ficar vazio, selecione Todas para rever a sessão.
+
+O FitsView salva as classificações automaticamente em FitsView/reviews no diretório de configuração do usuário. No macOS, fica em ~/Library/Application Support/FitsView/reviews. A associação usa o caminho da pasta e o nome do arquivo. Renomear a pasta ou o arquivo muda essa associação. Substituir um arquivo mantendo o nome mantém a classificação.
+
+Em **Exportar…**, selecione uma ou mais categorias da sessão completa, independentemente do filtro. Apenas Aprovadas vem pré-selecionada se disponível. Selecione Favoritas também para incluí-las. Escolha a pasta de destino. O aplicativo copia os FITS originais sem aplicar o stretch e ignora nomes existentes. Cancelar mantém os arquivos já concluídos. Confira o resumo ao final.
