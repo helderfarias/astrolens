@@ -1,0 +1,42 @@
+name: Licenças
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+
+      - name: Instalar ferramentas de auditoria
+        run: |
+          install_tool() {
+            local name="$1" version="$2" digest="$3"
+            local archive="$name-$version-x86_64-unknown-linux-musl.tar.gz"
+            curl -fsSL "https://github.com/EmbarkStudios/$name/releases/download/$version/$archive" -o "$archive"
+            echo "$digest  $archive" | sha256sum -c -
+            tar xzf "$archive" --strip-components=1 -C "$RUNNER_TEMP" "${archive%.tar.gz}/$name"
+          }
+          install_tool cargo-deny 0.22.3 f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+          install_tool cargo-about 0.9.3 3ad1e94ea1e63d69d1961f4fb15ccbbe9575d906111f96d2cb4dce6df48f71b4
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Verificar licenças e avisos do pacote
+        run: |
+          make licenses
+          git ls-files --error-unmatch THIRD_PARTY_NOTICES.md
+          git diff --exit-code -- THIRD_PARTY_NOTICES.md

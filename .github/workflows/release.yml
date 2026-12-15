@@ -19,7 +19,13 @@ env:
   RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  licenses:
+    uses: ./.github/workflows/licenses.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
   build:
+    needs: licenses
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +58,20 @@ jobs:
         shell: pwsh
         run: ./packaging/windows/release.ps1
 
+      - name: Conferir avisos no ZIP
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive, = Path("bin").glob("AstroLens-*.zip")
+          with ZipFile(archive) as package:
+              for name in ["LICENSE", "THIRD_PARTY_NOTICES.md"]:
+                  entry, = [p for p in package.namelist() if p.endswith("/" + name) and not p.startswith("__MACOSX/")]
+                  if package.read(entry) != Path(name).read_bytes():
+                      raise SystemExit(f"Aviso inválido: {name}")
+          PY
+
       - uses: actions/upload-artifact@v4
         with:
           name: AstroLens-${{ matrix.os }}
@@ -73,8 +93,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip > SHA256SUMS.txt
+          unzip -p AstroLens-Windows-x64.zip AstroLens/THIRD_PARTY_NOTICES.md > THIRD_PARTY_NOTICES.md
+          test -s THIRD_PARTY_NOTICES.md
+          sha256sum AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip THIRD_PARTY_NOTICES.md > SHA256SUMS.txt
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "AstroLens $RELEASE_TAG" \
             --notes "macOS Apple Silicon (assinatura ad hoc, sem notarização) e Windows x64 (sem assinatura digital). Extraia todo o ZIP antes de abrir o AstroLens." \
-            AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip SHA256SUMS.txt
+            AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip THIRD_PARTY_NOTICES.md SHA256SUMS.txt

@@ -12,7 +12,7 @@ dest="$app/Contents/Frameworks/libcfitsio.dylib"
 
 mkdir -p "$app/Contents/Frameworks"
 install -m 755 "$lib" "$dest"
-cp packaging/macos/CFITSIO-LICENSE.txt LICENSE "$app/Contents/Resources/"
+cp packaging/macos/CFITSIO-LICENSE.txt "$app/Contents/Resources/"
 
 install_name_tool -id @rpath/libcfitsio.dylib "$dest"
 install_name_tool -change "$lib" @executable_path/../Frameworks/libcfitsio.dylib "$exe"

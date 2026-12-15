@@ -3,7 +3,7 @@ VERSION := $(shell awk -F '"' '/^version = / {print $$2; exit}' Cargo.toml)
 PROFILE ?= release
 OUT := target/$(if $(filter dev,$(PROFILE)),debug,$(PROFILE))
 
-.PHONY: build run fmt check test macos windows
+.PHONY: build run fmt check test macos windows licenses
 
 build:
 	cargo build --locked --workspace
@@ -21,9 +21,15 @@ check:
 test: check
 	cargo test --locked --workspace
 
+licenses:
+	cargo fetch --locked
+	cargo deny --locked check licenses
+	python3 packaging/notices.py
+
 macos:
 	cargo build --locked -p astrolens --profile $(PROFILE)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	cp LICENSE THIRD_PARTY_NOTICES.md $(APP)/Contents/Resources/
 	cp assets/AstroLens.icns $(APP)/Contents/Resources/
 	sed 's/@VERSION@/$(VERSION)/g' packaging/macos/Info.plist > $(APP)/Contents/Info.plist
 	plutil -lint $(APP)/Contents/Info.plist

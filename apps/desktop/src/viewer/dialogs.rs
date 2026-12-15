@@ -1,5 +1,11 @@
 use super::*;
 
+static NOTICES: std::sync::LazyLock<Vec<&str>> = std::sync::LazyLock::new(|| {
+    include_str!("../../../../THIRD_PARTY_NOTICES.md")
+        .split("\n### ")
+        .collect()
+});
+
 #[derive(PartialEq, Clone, Copy)]
 pub(super) enum Modal {
     Table,
@@ -7,6 +13,7 @@ pub(super) enum Modal {
     Batch,
     Export,
     About,
+    Notices,
     Header,
     Levels,
 }
@@ -15,7 +22,8 @@ impl Modal {
     fn layout(self, w: f32, h: f32) -> (&'static str, f32, f32) {
         let (title, width, height): (&str, f32, f32) = match self {
             Self::Export => ("Exportar originais", 480., 382.),
-            Self::About => ("Sobre o AstroLens", 406., 214.),
+            Self::About => ("Sobre o AstroLens", 440., 290.),
+            Self::Notices => ("Licenças de terceiros", 840., 650.),
             Self::Levels => ("Níveis", 440., 258.),
             Self::Header => ("Cabeçalho FITS", 780., 640.),
             Self::Limit => ("Limite de FWHM", 492., 414.),
@@ -74,6 +82,16 @@ impl Viewer {
                     .text_base()
                     .font_weight(FontWeight::SEMIBOLD),
             )
+            .when(modal == Modal::Notices, |header| {
+                header
+                    .child(btn(cx, "previous-license", "‹", false, |v, _| {
+                        v.notice_page = v.notice_page.saturating_sub(1);
+                    }))
+                    .child(format!("{} / {}", self.notice_page + 1, NOTICES.len()))
+                    .child(btn(cx, "next-license", "›", false, |v, _| {
+                        v.notice_page = (v.notice_page + 1).min(NOTICES.len() - 1);
+                    }))
+            })
             .child(btn(cx, "dismiss", "Fechar  ×", false, |v, _| {
                 v.close_modal()
             }));
@@ -117,7 +135,10 @@ impl Viewer {
 
     fn detail(&self, modal: Modal, cx: &Context<Self>) -> Stateful<Div> {
         let body = col()
-            .id(("modal-body", modal as usize))
+            .id(match modal {
+                Modal::Notices => ("notices", self.notice_page),
+                _ => ("modal-body", modal as usize),
+            })
             .overflow_y_scroll()
             .p_4()
             .flex_1()
@@ -126,7 +147,13 @@ impl Viewer {
             .gap_3();
 
         match modal {
-            Modal::About => self.about_content(body),
+            Modal::About => self.about_content(body, cx),
+            Modal::Notices => body.child(
+                div()
+                    .flex_shrink_0()
+                    .w_full()
+                    .child(NOTICES[self.notice_page]),
+            ),
             Modal::Header => self.header_content(body, cx),
             Modal::Levels => self.levels_content(body, cx),
             Modal::Limit => self.limit_content(body, cx),
@@ -136,10 +163,21 @@ impl Viewer {
         }
     }
 
-    fn about_content(&self, body: Stateful<Div>) -> Stateful<Div> {
+    fn about_content(&self, body: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
         body.child(heading(concat!("Versão ", env!("CARGO_PKG_VERSION"))))
             .child(env!("CARGO_PKG_DESCRIPTION"))
             .child(concat!("Desenvolvido por ", env!("CARGO_PKG_AUTHORS")))
+            .child(concat!("Licença do AstroLens: ", env!("CARGO_PKG_LICENSE")))
+            .child(btn(
+                cx,
+                "licenses",
+                "Licenças de terceiros",
+                false,
+                |v, _| {
+                    v.notice_page = 0;
+                    v.modal = Some(Modal::Notices);
+                },
+            ))
     }
 
     fn header_content(&self, mut body: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
@@ -438,10 +476,28 @@ mod modal_tests {
     use super::Modal;
 
     #[test]
+    fn notices_include_source_downloads_and_license_texts() {
+        let pages = &super::NOTICES;
+        assert!(pages[0].contains("https://static.crates.io/crates/option-ext/"));
+        assert!(pages[0].contains("https://static.crates.io/crates/dwrote/"));
+        assert!(
+            pages
+                .iter()
+                .any(|page| page.contains("Apache License"))
+        );
+        assert!(
+            pages
+                .iter()
+                .any(|page| page.contains("Mozilla Public License"))
+        );
+    }
+
+    #[test]
     fn dialogs_fit_small_windows_and_have_titles() {
         for modal in [
             Modal::Export,
             Modal::About,
+            Modal::Notices,
             Modal::Levels,
             Modal::Header,
             Modal::Limit,

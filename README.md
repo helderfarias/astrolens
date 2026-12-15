@@ -44,3 +44,9 @@ A edição Go 1.0.1 foi preservada na branch `release-golang`. O [manual anterio
 Baixe o ZIP para [macOS Apple Silicon ou Windows x64](https://github.com/helderfarias/astrolens/releases/latest) e extraia a pasta inteira. Os pacotes incluem a CFITSIO. O aplicativo macOS tem assinatura ad hoc e não é notarizado. O executável Windows não tem assinatura digital.
 
 Para publicar, atualize a versão em `workspace.package` e o `Cargo.lock`, registre as alterações na main e envie uma tag correspondente, como `v0.1.0`. O [workflow](.github/workflows/release.yml) testa e compila nas duas plataformas. Quando ambos os builds passam, publica os dois ZIPs e `SHA256SUMS.txt` no GitHub Releases.
+
+## Licenças
+
+O código do AstroLens usa a [licença MIT](LICENSE). Consulte [os avisos de terceiros](THIRD_PARTY_NOTICES.md) ou abra **Sobre → Licenças de terceiros**. O início do documento contém os links para o código-fonte dos componentes MPL-2.0. As bibliotecas nativas têm avisos próprios nos pacotes.
+
+Depois de alterar dependências, execute `make licenses` com Python 3, cargo-deny 0.22.3 e cargo-about 0.9.3. Revise as mudanças em `THIRD_PARTY_NOTICES.md` e registre o arquivo com o Cargo.lock. A auditoria verifica as licenças das dependências Cargo nas duas plataformas e bloqueia releases com avisos desatualizados. Confira separadamente as licenças das bibliotecas nativas e os créditos complementares em `packaging/attributions`.

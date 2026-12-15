@@ -21,7 +21,7 @@ cargo build --release --locked -p astrolens
 New-Item -ItemType Directory -Path bin/AstroLens -Force
 Copy-Item target/release/astrolens.exe bin/AstroLens/AstroLens.exe
 Copy-Item "$deps/bin/*.dll" bin/AstroLens/
-Copy-Item LICENSE bin/AstroLens/
+Copy-Item LICENSE,THIRD_PARTY_NOTICES.md bin/AstroLens/
 Get-ChildItem "$deps/share/*/copyright" | ForEach-Object {
     Copy-Item $_.FullName "bin/AstroLens/$($_.Directory.Name)-LICENSE.txt"
 }

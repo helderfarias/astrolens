@@ -43,6 +43,7 @@ pub(super) struct Viewer {
     session: Session,
 
     modal: Option<Modal>,
+    notice_page: usize,
     modal_error: String,
     edit: Option<Field>,
     input: String,
@@ -98,6 +99,7 @@ impl Viewer {
             session: Session::default(),
 
             modal: None,
+            notice_page: 0,
             modal_error: String::new(),
             edit: None,
             input: String::new(),
