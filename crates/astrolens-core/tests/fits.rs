@@ -5,6 +5,7 @@ mod tests {
     fn opens_scaled_fits_and_places_bottom_row_last() {
         let path = std::env::temp_dir().join(format!("astrolens-{}-test.fit", std::process::id()));
         let mut bytes = Vec::new();
+
         for key in [
             "SIMPLE  =                    T",
             "BITPIX  =                   16",
@@ -17,6 +18,7 @@ mod tests {
             bytes.extend(format!("{key:<80}").as_bytes());
         }
         bytes.resize(2880, b' ');
+
         for n in [i16::MIN, 0, 1, 2, 3, i16::MAX] {
             bytes.extend(n.to_be_bytes())
         }
@@ -57,6 +59,7 @@ mod color_tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("stars.fit");
         let mut bytes = Vec::new();
+
         for card in [
             "SIMPLE  =                    T",
             "BITPIX  =                    8",
@@ -71,6 +74,7 @@ mod color_tests {
             bytes.extend(format!("{card:<80}").as_bytes());
         }
         bytes.resize(2880, b' ');
+
         for y in 0..1083 {
             for x in 0..1501 {
                 let trail = (210..242).contains(&(x % 300)) && (10..14).contains(&(y % 220));
@@ -91,10 +95,12 @@ mod color_tests {
         assert_eq!((q.aligned, q.sources), (expected.aligned, expected.sources));
         assert!((q.scale - 1.031325).abs() < 1e-9);
     }
+
     #[test]
     fn bayer_is_bgra_and_raw_stays_monochrome() {
         let path = std::env::temp_dir().join(format!("astro-bayer-{}.fits", std::process::id()));
         let mut bytes = Vec::new();
+
         for card in [
             "SIMPLE  =                    T",
             "BITPIX  =                    8",

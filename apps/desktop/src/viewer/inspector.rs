@@ -9,8 +9,12 @@ impl Viewer {
             .p_3()
             .bg(rgb(PANEL))
             .overflow_y_scroll();
-        let s = &self.s;
-        if let Some(t) = s.items.get(s.index).filter(|_| self.path.is_some()) {
+        let s = &self.session;
+        if let Some(t) = s
+            .items
+            .get(s.index)
+            .filter(|_| self.path.is_some())
+        {
             let q = t.q;
             if q.trail() {
                 side = side.child(
@@ -19,6 +23,7 @@ impl Viewer {
                         .child(format!("Possível rastro  ·  {}/{}", q.aligned, q.sources)),
                 );
             }
+
             if s.high(s.index) {
                 side = side.child(
                     div()
@@ -27,7 +32,10 @@ impl Viewer {
                 );
             }
         }
-        let Some(f) = &self.frame else { return side };
+
+        let Some(f) = &self.frame else {
+            return side;
+        };
         let stats = if self.color {
             &f.color_stats
         } else {
@@ -68,8 +76,10 @@ impl Viewer {
             } else {
                 add(stats.bins[i], 0x53d8c9ff);
             }
+
             graph = graph.child(bar);
         }
+
         let (lo, hi) = self.effective();
         side = side
             .child(heading("Histograma"))
@@ -96,7 +106,11 @@ impl Viewer {
                         }))
                         .child(btn(
                             cx,
-                            if brightness { "bplus" } else { "cplus" },
+                            if brightness {
+                                "bplus"
+                            } else {
+                                "cplus"
+                            },
                             "+",
                             false,
                             move |v, cx| v.adjust(brightness, 1. / 0.9, cx),
@@ -104,13 +118,19 @@ impl Viewer {
                 )
                 .child(self.slider(
                     cx,
-                    if brightness { "brightness" } else { "contrast" },
+                    if brightness {
+                        "brightness"
+                    } else {
+                        "contrast"
+                    },
                     if brightness { 2 } else { 3 },
                 ));
         }
+
         side = side.child(heading("Qualidade"));
         if s.index < s.done {
             let q = s.items[s.index].q;
+
             for (i, key) in METRICS.iter().enumerate() {
                 let value = if i == 0 {
                     format!(
@@ -124,33 +144,44 @@ impl Viewer {
                 } else {
                     format!("{:.2}", q.metrics[i])
                 };
-                side = side.child(row().child(label(*key).text_color(rgb(MUTED))).child(
-                    if i < 3 && q.metrics[3] == 0. {
-                        "—".into()
-                    } else {
-                        value
-                    },
-                ));
+                side = side.child(
+                    row()
+                        .child(label(*key).text_color(rgb(MUTED)))
+                        .child(if i < 3 && q.metrics[3] == 0. {
+                            "—".into()
+                        } else {
+                            value
+                        }),
+                );
             }
+
             side = side.child(format!("Escala FITS   {:.4} ″/px", q.scale));
         } else {
             side = side.child("Analisando…");
         }
+
         side = side.child(heading(format!(
             "{} × {}    {}",
             f.width,
             f.height,
             f.pattern.as_deref().unwrap_or("Mono")
         )));
+
         for (k, val) in &f.info {
             side = side.child(
                 row()
-                    .child(div().w(px(82.)).text_color(rgb(MUTED)).child(k.clone()))
+                    .child(
+                        div()
+                            .w(px(82.))
+                            .text_color(rgb(MUTED))
+                            .child(k.clone()),
+                    )
                     .child(label(val.clone())),
             );
         }
         side
     }
+
     fn slider(&self, cx: &Context<Self>, id: &'static str, index: usize) -> Stateful<Div> {
         let f = self.frame.as_ref().unwrap();
         let (low, high) = if self.color {
@@ -176,15 +207,18 @@ impl Viewer {
             if b.size.width <= px(0.) {
                 return;
             }
+
             let t = f64::from(((x - b.origin.x) / b.size.width).clamp(0., 1.));
             let value = min + t * range;
             let (lo, hi) = v.effective();
+
             match index {
                 0 => v.levels = Some((value.min(hi - range / 1000.), hi)),
                 1 => v.levels = Some((lo, value.max(lo + range / 1000.))),
                 2 => v.brightness = 2f64.powf((t - 0.5) * 6.),
                 _ => v.contrast = 2f64.powf((t - 0.5) * 6.),
             }
+
             v.process(cx);
         };
         let click = update.clone();
@@ -234,6 +268,7 @@ impl Viewer {
                 }
             }))
     }
+
     fn adjust(&mut self, brightness: bool, factor: f64, cx: &mut Context<Self>) {
         let v = if brightness {
             &mut self.brightness

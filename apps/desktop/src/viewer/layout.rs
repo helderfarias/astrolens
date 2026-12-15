@@ -1,9 +1,8 @@
 use super::*;
 
-impl Render for Viewer {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let width = f32::from(window.viewport_size().width);
-        let mut view = div()
+impl Viewer {
+    fn viewport_events(&self, cx: &Context<Self>) -> Stateful<Div> {
+        div()
             .id("view")
             .relative()
             .flex_1()
@@ -37,6 +36,7 @@ impl Render for Viewer {
                 if this.frame.is_none() {
                     return;
                 }
+
                 this.pixel.clear();
                 if let Some(f) = &this.frame {
                     let b = this.bounds.get();
@@ -55,6 +55,7 @@ impl Render for Viewer {
                         }
                     }
                 }
+
                 cx.notify();
                 if e.dragging() && this.slider.is_none() && this.drag.is_some() {
                     if let Some(prev) = this.drag.replace(e.position) {
@@ -64,7 +65,12 @@ impl Render for Viewer {
                 } else {
                     this.drag = None
                 }
-            }));
+            }))
+    }
+
+    fn image_view(&self, width: f32, cx: &Context<Self>) -> Stateful<Div> {
+        let mut view = self.viewport_events(cx);
+
         if let (Some(texture), Some(f)) = (self.texture.clone(), &self.frame) {
             let (w, h, zoom, offset) = (f.width as f32, f.height as f32, self.zoom, self.offset);
             let entity = cx.weak_entity();
@@ -91,6 +97,7 @@ impl Render for Viewer {
                                 });
                             });
                         }
+
                         let sz = size(px(w * factor), px(h * factor));
                         let origin =
                             bounds.center() - point(sz.width / 2., sz.height / 2.) + offset;
@@ -127,20 +134,32 @@ impl Render for Viewer {
                 .size_full(),
             );
         } else {
-            if self.path.is_none() && !self.s.visible.is_empty() {
-                let available = width - if self.gallery { 202. } else { 0. };
+            if self.path.is_none() && !self.session.visible.is_empty() {
+                let available = width
+                    - if self.gallery {
+                        202.
+                    } else {
+                        0.
+                    };
                 view = view.child(self.sheet(((available - 24.) / 196.).max(1.) as usize, cx));
             } else {
                 view = view.child(self.status.clone())
             }
         }
 
-        let loaded = !self.s.items.is_empty();
-        let filename = self.path.as_deref().map(name).unwrap_or(if loaded {
-            "Miniaturas"
-        } else {
-            "Visualizador FITS"
-        });
+        view
+    }
+
+    fn toolbar(&self, width: f32, loaded: bool, cx: &Context<Self>) -> Div {
+        let filename = self
+            .path
+            .as_deref()
+            .map(name)
+            .unwrap_or(if loaded {
+                "Miniaturas"
+            } else {
+                "Visualizador FITS"
+            });
         let mut top = row()
             .bg(rgb(PANEL))
             .p_2()
@@ -191,17 +210,26 @@ impl Render for Viewer {
                 top.child(modal_button(cx, "export", "Exportar", Modal::Export))
             };
         }
-        top = top.child(modal_button(cx, "about", "Sobre", Modal::About));
-        let scale = window.scale_factor();
-        let controls = row()
+
+        top.child(modal_button(cx, "about", "Sobre", Modal::About))
+    }
+
+    fn display_controls(&self, scale: f32, cx: &Context<Self>) -> Div {
+        row()
             .gap_1()
             .when(
-                self.frame.as_ref().is_some_and(|f| f.pattern.is_some()),
+                self.frame
+                    .as_ref()
+                    .is_some_and(|f| f.pattern.is_some()),
                 |b| {
                     b.child(btn(
                         cx,
                         "color",
-                        if self.color { "Cor" } else { "RAW" },
+                        if self.color {
+                            "Cor"
+                        } else {
+                            "RAW"
+                        },
                         self.color,
                         |v, cx| {
                             v.color = !v.color;
@@ -243,7 +271,45 @@ impl Render for Viewer {
                         v.offset = Point::default();
                     }
                 }
-            }));
+            }))
+    }
+
+    fn status_bar(&self, loaded: bool) -> Div {
+        row()
+            .bg(rgb(0x101725))
+            .px_3()
+            .py_1()
+            .text_color(rgb(MUTED))
+            .when(self.path.is_some(), |b| {
+                b.child(format!("Zoom {:.2}×   ·   {}", self.zoom, self.pixel))
+            })
+            .child(label(if self.message.is_empty() {
+                if self.path.is_some() {
+                    "Role para ampliar   ·   Arraste para mover   ·   Esc para miniaturas".into()
+                } else if loaded {
+                    format!(
+                        "{} de {} arquivos visíveis",
+                        self.session.visible.len(),
+                        self.session.items.len()
+                    )
+                } else {
+                    "Abra uma pasta para gerar miniaturas".into()
+                }
+            } else {
+                self.message.clone()
+            }))
+    }
+}
+
+impl Render for Viewer {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let width = f32::from(window.viewport_size().width);
+        let loaded = !self.session.items.is_empty();
+
+        let view = self.image_view(width, cx);
+        let top = self.toolbar(width, loaded, cx);
+        let controls = self.display_controls(window.scale_factor(), cx);
+
         let mut root = div()
             .relative()
             .size_full()
@@ -268,9 +334,10 @@ impl Render for Viewer {
                     v.open(p.clone(), cx);
                 }
             }));
-        if self.s.done < self.s.items.len() {
+        if self.session.done < self.session.items.len() {
             root = root.child(self.progress());
         }
+
         root = root.child(top);
         if loaded {
             root = root.child(
@@ -288,10 +355,17 @@ impl Render for Viewer {
                     .child(self.actions(cx)),
             );
         }
-        let mut center = div().flex().flex_col().flex_1().min_w_0().child(view);
+
+        let mut center = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .child(view);
         if loaded && self.chart {
             center = center.child(self.graph(cx));
         }
+
         root = root.child(
             div()
                 .flex()
@@ -304,32 +378,9 @@ impl Render for Viewer {
                     |b| b.child(self.inspector(cx)),
                 ),
         );
-        root = root.child(
-            row()
-                .bg(rgb(0x101725))
-                .px_3()
-                .py_1()
-                .text_color(rgb(MUTED))
-                .when(self.path.is_some(), |b| {
-                    b.child(format!("Zoom {:.2}×   ·   {}", self.zoom, self.pixel))
-                })
-                .child(label(if self.message.is_empty() {
-                    if self.path.is_some() {
-                        "Role para ampliar   ·   Arraste para mover   ·   Esc para miniaturas"
-                            .into()
-                    } else if loaded {
-                        format!(
-                            "{} de {} arquivos visíveis",
-                            self.s.visible.len(),
-                            self.s.items.len()
-                        )
-                    } else {
-                        "Abra uma pasta para gerar miniaturas".into()
-                    }
-                } else {
-                    self.message.clone()
-                })),
-        );
+
+        root = root.child(self.status_bar(loaded));
+
         if let Some(modal) = self.modal {
             root = root.child(self.dialog(modal, window, cx));
         }

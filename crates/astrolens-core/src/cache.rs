@@ -18,6 +18,7 @@ pub struct Cached {
     pub quality: Quality,
     pub hit: bool,
 }
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Record {
     modified: SystemTime,
@@ -25,12 +26,14 @@ struct Record {
     checksum: [u8; 32],
     quality: Quality,
 }
+
 pub fn preview(path: &Path) -> Result<Cached> {
     let root = dirs::home_dir()
         .context("Diretório do usuário indisponível")?
         .join(".cache/astrolens/thumbnails/v1");
     load(&root, path, Exposure::preview)
 }
+
 fn load(
     root: &Path,
     path: &Path,
@@ -56,6 +59,7 @@ fn load(
             hit: true,
         });
     }
+
     let (mut pixels, quality) = generate(&path)?;
     let current = fs::metadata(&path)?;
     ensure!(
@@ -63,11 +67,13 @@ fn load(
         "Arquivo alterado durante a análise"
     );
     fs::create_dir_all(root).context("Não foi possível criar o cache de miniaturas")?;
+
     // The display buffer is BGRA. PNG stores standard RGBA, and GPUI
     // converts it back only when the thumbnail enters the viewport.
     for pixel in pixels.pixels_mut() {
         pixel.0.swap(0, 2);
     }
+
     let mut bytes = Vec::new();
     PngEncoder::new_with_quality(&mut bytes, CompressionType::Fast, FilterType::NoFilter)
         .write_image(
@@ -82,6 +88,7 @@ fn load(
         quality,
         checksum: Sha256::digest(&bytes).into(),
     };
+
     // Publish via temporary siblings; the digest detects interrupted pairs.
     let write = |dest: &Path, data: &[u8]| -> Result<()> {
         let mut tmp = NamedTempFile::new_in(root)?;
@@ -97,9 +104,11 @@ fn load(
         hit: false,
     })
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn reuses_repairs_and_invalidates() {
         let d = tempfile::tempdir().unwrap();

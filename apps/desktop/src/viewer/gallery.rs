@@ -2,19 +2,20 @@ use super::*;
 
 impl Viewer {
     pub fn sheet(&self, columns: usize, cx: &Context<Self>) -> Div {
-        let count = self.s.visible.len().div_ceil(columns);
+        let count = self.session.visible.len().div_ceil(columns);
         let list = uniform_list(
             "sheet",
             count,
             cx.processor(move |v, rows: std::ops::Range<usize>, _, cx| {
                 rows.map(|r| {
                     let mut line = row().w_full().h(px(160.)).gap_2();
+
                     for pos in r * columns..(r + 1) * columns {
-                        let Some(&i) = v.s.visible.get(pos) else {
+                        let Some(&i) = v.session.visible.get(pos) else {
                             line = line.child(div().flex_1());
                             continue;
                         };
-                        let item = &v.s.items[i];
+                        let item = &v.session.items[i];
                         let mut preview = div()
                             .w_full()
                             .h(px(108.))
@@ -36,6 +37,7 @@ impl Viewer {
                                 "Erro de leitura"
                             });
                         }
+
                         line = line.child(
                             col()
                                 .id(("preview", i))
@@ -54,7 +56,7 @@ impl Viewer {
                                                 .text_color(rgb(if item.q.trail() {
                                                     PINK
                                                 } else {
-                                                    COLORS[v.s.review.state(&item.path)]
+                                                    COLORS[v.session.review.state(&item.path)]
                                                 }))
                                                 .child(if item.q.trail() {
                                                     "Rastro"
@@ -81,9 +83,10 @@ impl Viewer {
             .child(heading(self.status.clone()))
             .child(list)
     }
+
     pub fn progress(&self) -> Div {
-        let total = self.s.items.len();
-        let done = self.s.done;
+        let total = self.session.items.len();
+        let done = self.session.done;
         let fraction = done as f32 / total.max(1) as f32;
         row()
             .px_3()
@@ -107,8 +110,9 @@ impl Viewer {
             )
             .child(format!("{:.0}%", fraction * 100.))
     }
+
     pub fn gallery(&self, cx: &Context<Self>) -> Div {
-        let s = &self.s;
+        let s = &self.session;
         let state = ["Todas", "Neutras", "Aprovadas", "Rejeitadas", "Favoritas"][s.rating];
         let quality = [
             "Qualidade",
@@ -123,10 +127,10 @@ impl Viewer {
             cx.processor(|v, range: std::ops::Range<usize>, _, cx| {
                 range
                     .map(|pos| {
-                        let i = v.s.visible[pos];
-                        let t = &v.s.items[i];
-                        let rating = v.s.review.state(&t.path);
-                        let selected = v.path.is_some() && v.s.index == i;
+                        let i = v.session.visible[pos];
+                        let t = &v.session.items[i];
+                        let rating = v.session.review.state(&t.path);
+                        let selected = v.path.is_some() && v.session.index == i;
                         let mut pic = div()
                             .w_full()
                             .h(px(90.))
@@ -149,9 +153,10 @@ impl Viewer {
                                 "Erro de leitura"
                             });
                         }
+
                         let note = if t.q.trail() {
                             "Rastro"
-                        } else if v.s.high(i) {
+                        } else if v.session.high(i) {
                             "Revisar"
                         } else {
                             ["—", "Aprovada", "Rejeitada", "Favorita"][rating]
@@ -164,16 +169,29 @@ impl Viewer {
                             .p_2()
                             .rounded_md()
                             .cursor_pointer()
-                            .bg(rgb(if selected { 0x233c57 } else { PANEL }))
+                            .bg(rgb(if selected {
+                                0x233c57
+                            } else {
+                                PANEL
+                            }))
                             .border_1()
-                            .border_color(rgb(if selected { CYAN } else { PANEL }))
+                            .border_color(rgb(if selected {
+                                CYAN
+                            } else {
+                                PANEL
+                            }))
                             .child(pic)
                             .child(div().truncate().child(name(&t.path).to_owned()))
                             .child(
                                 row()
                                     .child(
-                                        label(if v.s.width(i) > 0. {
-                                            format!("{} · {:.2}{}", i + 1, v.s.width(i), v.s.unit())
+                                        label(if v.session.width(i) > 0. {
+                                            format!(
+                                                "{} · {:.2}{}",
+                                                i + 1,
+                                                v.session.width(i),
+                                                v.session.unit()
+                                            )
                                         } else {
                                             format!("{} · —", i + 1)
                                         })
@@ -183,7 +201,7 @@ impl Viewer {
                                         div()
                                             .text_color(rgb(if t.q.trail() {
                                                 PINK
-                                            } else if v.s.high(i) {
+                                            } else if v.session.high(i) {
                                                 0xffa650
                                             } else {
                                                 COLORS[rating]
@@ -219,13 +237,13 @@ impl Viewer {
                         format!("{state} ›"),
                         s.rating != 0,
                         |v, cx| {
-                            v.s.rating = (v.s.rating + 1) % 5;
+                            v.session.rating = (v.session.rating + 1) % 5;
                             v.refilter(cx);
                         },
                     ))
                     .child(btn(cx, "clear", "Limpar", false, |v, cx| {
-                        v.s.quality = 0;
-                        v.s.rating = 0;
+                        v.session.quality = 0;
+                        v.session.rating = 0;
                         v.refilter(cx);
                     })),
             )
@@ -235,22 +253,24 @@ impl Viewer {
                 format!("{quality}  ›"),
                 s.quality != 0,
                 |v, cx| {
-                    v.s.quality = (v.s.quality + 1) % 5;
+                    v.session.quality = (v.session.quality + 1) % 5;
                     v.refilter(cx);
                 },
             ))
             .child(list)
             .child(modal_button(cx, "batch", "Aprovar todas…", Modal::Batch))
     }
+
     pub fn actions(&self, cx: &Context<Self>) -> Div {
         let mut bar = row().p_1();
         if let Some(t) = self
-            .s
+            .session
             .items
-            .get(self.s.index)
+            .get(self.session.index)
             .filter(|_| self.path.is_some())
         {
-            let rating = self.s.review.state(&t.path);
+            let rating = self.session.review.state(&t.path);
+
             for (i, id, title) in [
                 (1, "approve", "A  Aprovar"),
                 (2, "reject", "R  Rejeitar"),
@@ -265,18 +285,30 @@ impl Viewer {
         bar.child(btn(
             cx,
             "play",
-            if self.s.play { "Pausar" } else { "Reproduzir" },
-            self.s.play,
+            if self.session.play {
+                "Pausar"
+            } else {
+                "Reproduzir"
+            },
+            self.session.play,
             Self::play,
         ))
     }
+
     pub fn graph(&self, cx: &Context<Self>) -> Div {
-        let s = &self.s;
+        let s = &self.session;
         let max = s
             .visible
             .iter()
             .map(|&i| s.value(i))
-            .fold(if s.metric == 0 { s.cutoff } else { 0. }, f64::max)
+            .fold(
+                if s.metric == 0 {
+                    s.cutoff
+                } else {
+                    0.
+                },
+                f64::max,
+            )
             .max(0.00001);
         let mut bars = div()
             .flex()
@@ -317,6 +349,7 @@ impl Viewer {
                     .on_click(cx.listener(move |v, _, _, cx| v.select(i, cx))),
             );
         }
+
         if s.metric == 0 && s.cutoff > 0. {
             bars = bars.child(
                 div()
@@ -340,8 +373,8 @@ impl Viewer {
                         format!("{} ›", METRICS[s.metric]),
                         false,
                         |v, _| {
-                            v.s.metric = (v.s.metric + 1) % 6;
-                            v.s.rebuild();
+                            v.session.metric = (v.session.metric + 1) % 6;
+                            v.session.rebuild();
                         },
                     ))
                     .child(modal_button(cx, "limit", "Limite", Modal::Limit))
@@ -365,6 +398,7 @@ pub struct Thumbnails {
     images: Entity<RetainAllImageCache>,
     recent: std::collections::VecDeque<Resource>,
 }
+
 impl Thumbnails {
     pub fn new(cx: &mut App) -> Entity<Self> {
         let images = RetainAllImageCache::new(cx);
@@ -374,6 +408,7 @@ impl Thumbnails {
         })
     }
 }
+
 impl ImageCache for Thumbnails {
     fn load(
         &mut self,
@@ -383,6 +418,7 @@ impl ImageCache for Thumbnails {
     ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
         self.recent.retain(|r| r != key);
         self.recent.push_back(key.clone());
+
         // Allow for both lists on large displays, without retaining the whole folder.
         let size = window.viewport_size();
         let capacity = 32.max(

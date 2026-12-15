@@ -1,0 +1,8 @@
+edition = "2024"
+style_edition = "2024"
+max_width = 100
+tab_spaces = 4
+hard_tabs = false
+chain_width = 50
+single_line_let_else_max_width = 0
+single_line_if_else_max_width = 30

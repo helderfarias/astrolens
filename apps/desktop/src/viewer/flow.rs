@@ -10,39 +10,48 @@ pub struct Item {
     pub error: String,
     pub thumb: Option<PathBuf>,
 }
+
 #[derive(Default)]
 pub struct Session {
     pub items: Vec<Item>,
     pub index: usize,
     pub done: usize,
     pub hits: usize,
+
     pub review: Reviews,
     pub rating: usize,
     pub quality: usize,
     pub metric: usize,
+
     pub mode: usize,
     pub scale: f64,
     pub maximum: f64,
     pub cutoff: f64,
     pub center: f64,
     pub automatic: f64,
+
     pub visible: Vec<usize>,
     pub sorted: Vec<usize>,
     pub descending: bool,
+
     pub play: bool,
     pub include: bool,
     pub all: bool,
     pub categories: [bool; 4],
+
     pub scroll: UniformListScrollHandle,
 }
+
 impl Session {
     pub fn value(&self, i: usize) -> f64 {
         let q = self.items[i].q;
         if self.metric != 0 {
             return q.metrics[self.metric];
         }
+
         self.width(i)
     }
+
     pub fn width(&self, i: usize) -> f64 {
         let q = self.items[i].q;
         q.metrics[0]
@@ -52,12 +61,19 @@ impl Session {
                 _ => 1.,
             }
     }
+
     pub fn unit(&self) -> &'static str {
-        if self.mode == 2 { "px" } else { "″" }
+        if self.mode == 2 {
+            "px"
+        } else {
+            "″"
+        }
     }
+
     pub fn high(&self, i: usize) -> bool {
         self.cutoff > 0. && self.width(i) > self.cutoff
     }
+
     pub fn rebuild(&mut self) {
         (self.center, self.automatic) = limits((0..self.done).map(|i| self.width(i)).collect());
         self.cutoff = if self.maximum > 0. {
@@ -89,10 +105,15 @@ impl Session {
             let cmp = self.value(i).total_cmp(&self.value(j));
             missing(i)
                 .cmp(&missing(j))
-                .then(if self.descending { cmp.reverse() } else { cmp })
+                .then(if self.descending {
+                    cmp.reverse()
+                } else {
+                    cmp
+                })
         });
         self.sorted = order;
     }
+
     pub fn targets(&self, batch: bool) -> Vec<PathBuf> {
         self.items
             .iter()
@@ -109,6 +130,7 @@ impl Session {
             .collect()
     }
 }
+
 impl Viewer {
     pub fn open(&mut self, input: PathBuf, cx: &mut Context<Self>) {
         let folder = input.is_dir();
@@ -131,7 +153,7 @@ impl Viewer {
             self.message = format!("Triagem indisponível · {e}");
             Reviews::default()
         });
-        self.s = Session {
+        self.session = Session {
             items: paths
                 .iter()
                 .map(|p| Item {
@@ -145,13 +167,14 @@ impl Viewer {
             scale: 1.,
             ..Default::default()
         };
-        self.s.rebuild();
+        self.session.rebuild();
         if folder {
             self.gallery = true;
             self.show_sheet(cx);
         } else {
             self.select(index, cx);
         }
+
         let generation = self.generation;
         cx.spawn(async move |this, cx| {
             for (i, path) in paths.into_iter().enumerate() {
@@ -164,7 +187,9 @@ impl Viewer {
                         if v.generation != generation {
                             return false;
                         }
-                        let s = &mut v.s;
+
+                        let s = &mut v.session;
+
                         match result {
                             Ok(cached) => {
                                 s.hits += usize::from(cached.hit);
@@ -180,10 +205,11 @@ impl Viewer {
                         {
                             s.mode = 2;
                         }
+
                         v.refilter(cx);
                         if cfg!(debug_assertions)
                             && folder
-                            && v.s.done == v.s.items.len()
+                            && v.session.done == v.session.items.len()
                             && std::env::var_os("ASTROLENS_SCAN_SMOKE").is_some()
                         {
                             assert!(
@@ -194,12 +220,17 @@ impl Viewer {
                             );
                             eprintln!(
                                 "Miniaturas {} / {}, sem imagem aberta · {} em cache",
-                                v.s.items.iter().filter(|t| t.thumb.is_some()).count(),
-                                v.s.done,
-                                v.s.hits
+                                v.session
+                                    .items
+                                    .iter()
+                                    .filter(|t| t.thumb.is_some())
+                                    .count(),
+                                v.session.done,
+                                v.session.hits
                             );
                             cx.quit();
                         }
+
                         cx.notify();
                         true
                     })
@@ -211,13 +242,15 @@ impl Viewer {
         })
         .detach();
     }
+
     pub fn show_sheet(&mut self, cx: &mut Context<Self>) {
-        self.s.play = false;
+        self.session.play = false;
         self.clear_image(cx);
         self.reset();
         self.status = "Selecione uma miniatura para abrir a imagem".into();
         cx.notify();
     }
+
     fn clear_image(&mut self, cx: &mut Context<Self>) {
         // A running decode may finish, but it must not publish into a new folder.
         self.pending = self.busy;
@@ -229,16 +262,18 @@ impl Viewer {
             release_image(img, cx);
         }
     }
+
     pub fn refilter(&mut self, cx: &mut Context<Self>) {
-        self.s.rebuild();
-        if self.s.visible.is_empty()
-            || self.path.is_some() && !self.s.visible.contains(&self.s.index)
+        self.session.rebuild();
+        if self.session.visible.is_empty()
+            || self.path.is_some() && !self.session.visible.contains(&self.session.index)
         {
-            self.s.play = false;
+            self.session.play = false;
             self.clear_image(cx);
         }
+
         if self.path.is_none() {
-            self.status = if self.s.visible.is_empty() {
+            self.status = if self.session.visible.is_empty() {
                 "Nenhuma exposição neste filtro"
             } else {
                 "Selecione uma miniatura para abrir a imagem"
@@ -246,65 +281,86 @@ impl Viewer {
             .into();
         }
     }
+
     pub fn select(&mut self, i: usize, cx: &mut Context<Self>) {
-        if i >= self.s.items.len() {
+        if i >= self.session.items.len() {
             return;
         }
-        self.s.index = i;
+
+        self.session.index = i;
         self.drag = None;
-        if let Ok(pos) = self.s.visible.binary_search(&i) {
-            self.s.scroll.scroll_to_item(pos, ScrollStrategy::Center);
+        if let Ok(pos) = self.session.visible.binary_search(&i) {
+            self.session
+                .scroll
+                .scroll_to_item(pos, ScrollStrategy::Center);
         }
-        self.path = Some(self.s.items[i].path.clone());
+
+        self.path = Some(self.session.items[i].path.clone());
         self.frame = None;
         self.pixel.clear();
         if !self.locked {
             self.levels = None;
             self.auto = true;
         }
+
         if let Some(old) = self.texture.take() {
             release_image(old, cx);
         }
+
         self.process(cx);
     }
+
     pub fn step(&mut self, next: bool, cx: &mut Context<Self>) {
         let idx = if self.path.is_none() {
             if next {
-                self.s.visible.first()
+                self.session.visible.first()
             } else {
-                self.s.visible.last()
+                self.session.visible.last()
             }
         } else if next {
-            self.s.visible.iter().find(|&&i| i > self.s.index)
+            self.session
+                .visible
+                .iter()
+                .find(|&&i| i > self.session.index)
         } else {
-            self.s.visible.iter().rev().find(|&&i| i < self.s.index)
+            self.session
+                .visible
+                .iter()
+                .rev()
+                .find(|&&i| i < self.session.index)
         };
         if let Some(&i) = idx {
             self.select(i, cx);
         } else {
-            self.s.play = false;
+            self.session.play = false;
             cx.notify();
         }
     }
+
     pub fn play(&mut self, cx: &mut Context<Self>) {
-        self.s.play = !self.s.play;
+        self.session.play = !self.session.play;
         self.clock += 1;
         let clock = self.clock;
-        if !self.s.play {
+        if !self.session.play {
             return;
         }
+
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_secs(1)).await;
+                cx.background_executor()
+                    .timer(Duration::from_secs(1))
+                    .await;
                 if !this
                     .update(cx, |v, cx| {
-                        if !v.s.play || v.clock != clock {
+                        if !v.session.play || v.clock != clock {
                             return false;
                         }
+
                         if !v.busy {
                             v.step(true, cx);
                         }
-                        v.s.play
+
+                        v.session.play
                     })
                     .unwrap_or(false)
                 {
@@ -314,16 +370,18 @@ impl Viewer {
         })
         .detach();
     }
+
     pub fn rate(&mut self, rating: usize, batch: bool, cx: &mut Context<Self>) {
         let paths = if batch {
-            self.s.targets(true)
+            self.session.targets(true)
         } else {
             let Some(path) = self.path.clone() else {
                 return;
             };
             vec![path]
         };
-        match self.s.review.save(&paths, rating) {
+
+        match self.session.review.save(&paths, rating) {
             Ok(()) => {
                 self.message = format!("{} · {}", LABELS[rating], paths.len());
                 self.refilter(cx);
@@ -332,19 +390,33 @@ impl Viewer {
             Err(e) if batch => self.modal_error = e.to_string(),
             Err(e) => self.message = e.to_string(),
         }
+
         cx.notify();
     }
+
     pub fn choose(&mut self, folder: bool, copy: bool, cx: &mut Context<Self>) {
-        let paths = if copy { self.s.targets(false) } else { vec![] };
+        let paths = if copy {
+            self.session.targets(false)
+        } else {
+            vec![]
+        };
         if copy && paths.is_empty() {
             self.modal_error = "Escolha uma categoria com arquivos".into();
             return;
         }
+
         let picker = cx.prompt_for_paths(PathPromptOptions {
             files: !folder,
             directories: folder,
             multiple: false,
-            prompt: Some(if copy { "Exportar" } else { "Abrir" }.into()),
+            prompt: Some(
+                if copy {
+                    "Exportar"
+                } else {
+                    "Abrir"
+                }
+                .into(),
+            ),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(selection))) = picker.await else {
@@ -357,6 +429,7 @@ impl Viewer {
                 let _ = this.update(cx, |v, cx| v.open(dir, cx));
                 return;
             }
+
             let cancel = Arc::new(AtomicBool::new(false));
             let flag = cancel.clone();
             if !this
@@ -364,6 +437,7 @@ impl Viewer {
                     if v.exporting.is_some() {
                         return false;
                     }
+
                     v.exporting = Some(cancel);
                     v.close_modal();
                     v.message = format!("Exportando {} arquivos…", paths.len());
@@ -374,6 +448,7 @@ impl Viewer {
             {
                 return;
             }
+
             let progress = this.clone();
             let mut ui = cx.clone();
             let (tx, rx) = std::sync::mpsc::channel();
@@ -383,6 +458,7 @@ impl Viewer {
                     let _ = tx.send(n);
                 })
             });
+
             loop {
                 ui.background_executor()
                     .timer(Duration::from_millis(120))
@@ -399,6 +475,7 @@ impl Viewer {
                     Err(_) => break,
                 }
             }
+
             let msg = job.await;
             let _ = this.update(cx, |v, cx| {
                 v.exporting = None;
@@ -408,6 +485,7 @@ impl Viewer {
         })
         .detach();
     }
+
     pub fn cancel(&mut self) {
         if let Some(flag) = &self.exporting {
             flag.store(true, Ordering::Relaxed);
@@ -418,6 +496,7 @@ impl Viewer {
 #[cfg(test)]
 mod tests {
     use super::{Item, PathBuf, Session};
+
     #[test]
     fn trails_and_selection_are_independent() {
         let mut s = Session {
@@ -432,6 +511,7 @@ mod tests {
                 .collect(),
             ..Default::default()
         };
+
         for (t, value) in s.items.iter_mut().zip([2., 3., 4., 0.]) {
             t.q.metrics[0] = value;
         }
@@ -448,6 +528,7 @@ mod tests {
         assert_eq!(s.targets(true).len(), 4);
         s.categories[0] = true;
         assert_eq!(s.targets(false).len(), 4);
+
         for (quality, expected) in [(1, 2), (3, 3), (4, 0)] {
             s.quality = quality;
             s.rebuild();

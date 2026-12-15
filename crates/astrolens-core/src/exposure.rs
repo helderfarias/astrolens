@@ -36,8 +36,10 @@ impl Stats {
         if levels.0 >= levels.1 {
             levels = range;
         }
+
         let (lo, hi) = levels;
         let sky = values[n / 2];
+
         // Keep the endpoints fixed and place the median near 20 percent.
         let gain = if sky > lo && sky < hi {
             (0.25 * (hi - sky) / (sky - lo)).clamp(0.1, 8.)
@@ -45,6 +47,7 @@ impl Stats {
             1.
         };
         let mut bins = [0; 64];
+
         for v in values {
             let index = if hi > lo {
                 ((v - lo) / (hi - lo) * 63.).clamp(0., 63.) as usize
@@ -61,6 +64,7 @@ impl Exposure {
     pub fn open(path: &Path) -> Result<Self> {
         Self::load(path, None)
     }
+
     pub fn preview(path: &Path) -> Result<(RgbaImage, Quality)> {
         let mut q = Quality::default();
         let small = Self::load(path, Some(&mut q))?;
@@ -69,12 +73,14 @@ impl Exposure {
         if scale <= 1. {
             return Ok((pixels, q));
         }
+
         let dim = |n: usize| ((n as f64 / scale).round() as u32).max(1);
         Ok((
             image::imageops::thumbnail(&pixels, dim(small.width), dim(small.height)),
             q,
         ))
     }
+
     fn load(path: &Path, scan: Option<&mut Quality>) -> Result<Self> {
         let path = std::fs::canonicalize(path)?;
         ensure!(path.is_file(), "Escolha um arquivo FITS local");
@@ -82,6 +88,7 @@ impl Exposure {
             .to_str()
             .ok_or_else(|| anyhow::anyhow!("Caminho inválido"))?;
         let mut file = open_disk(name)?;
+
         for i in 0..file.num_hdus()? {
             let hdu = file.hdu(i)?;
             let HduInfo::ImageInfo { ref shape, .. } = hdu.info else {
@@ -103,8 +110,11 @@ impl Exposure {
                 .ok()
                 .map(|s| s.trim().to_uppercase())
                 .filter(|s| matches!(s.as_str(), "RGGB" | "BGGR" | "GBRG" | "GRBG"));
-            let mut parity =
-                |k| hdu.read_key::<i64>(&mut file, k).unwrap_or(0).rem_euclid(2) as usize;
+            let mut parity = |k| {
+                hdu.read_key::<i64>(&mut file, k)
+                    .unwrap_or(0)
+                    .rem_euclid(2) as usize
+            };
             let phase = parity("XBAYROFF") + 2 * parity("YBAYROFF");
             let mosaic = pattern.as_ref().map(|s| {
                 std::array::from_fn(|i| match s.as_bytes()[i ^ phase] {
@@ -114,6 +124,7 @@ impl Exposure {
                 })
             });
             let mut info = vec![("HDU".to_string(), i.to_string())];
+
             for k in [
                 "OBJECT", "FILTER", "EXPTIME", "GAIN", "CCD-TEMP", "INSTRUME", "FOCALLEN", "XPIXSZ",
             ] {
@@ -132,6 +143,7 @@ impl Exposure {
                 let center = subset(&mut file, x, y, w, h, 1)?;
                 *q = Quality::region(&center, w, h, pattern.is_some(), &info);
                 drop(center);
+
                 // An odd sampling stride preserves the four Bayer phases.
                 // Average several samples per thumbnail pixel after debayering.
                 let step = width.div_ceil(720).max(height.div_ceil(432)) | 1;
@@ -153,8 +165,10 @@ impl Exposure {
             let mut channels: [Vec<f64>; 3] = Default::default();
             let mut lo = f64::INFINITY;
             let mut hi = f64::NEG_INFINITY;
+
             // An odd stride samples both Bayer phases on even-width sensors.
             let stride = (samples.len() / 200000) | 1;
+
             for (i, &v) in samples.iter().enumerate() {
                 if !v.is_finite() {
                     continue;
@@ -170,14 +184,19 @@ impl Exposure {
             if channels.iter().all(Vec::is_empty) {
                 channels[1].extend([lo, hi]);
             }
+
             for ch in &mut channels {
                 ch.sort_unstable_by(f64::total_cmp)
             }
-            let med = channels.each_ref().map(|ch| ch.get(ch.len() / 2).copied());
+
+            let med = channels
+                .each_ref()
+                .map(|ch| ch.get(ch.len() / 2).copied());
             let mut offset = [0.; 3];
             let raw_stats =
                 Stats::from_values(channels.iter().flatten().copied().collect(), (lo, hi));
             let mut values = Vec::new();
+
             for (c, ch) in channels.iter().enumerate() {
                 if let (Some(mid), Some(green)) = (med[c], med[1])
                     && ch.first() != ch.last()
@@ -186,6 +205,7 @@ impl Exposure {
                 }
                 values.extend(ch.iter().map(|v| v - offset[c]));
             }
+
             let color_stats = if mosaic.is_some() {
                 Stats::from_values(values, (lo, hi))
             } else {
@@ -193,6 +213,7 @@ impl Exposure {
             };
             let rgb = mosaic.map(|_| [[0; 64]; 3]).map(|mut bins| {
                 let (lo, hi) = color_stats.levels;
+
                 for c in 0..3 {
                     for v in &channels[c] {
                         let bin = if hi > lo {
@@ -228,6 +249,7 @@ impl Exposure {
     pub fn render(&self, color: bool, stretch: bool) -> RgbaImage {
         self.adjust(color, stretch, None, 1., 1.)
     }
+
     pub fn adjust(
         &self,
         color: bool,
@@ -238,6 +260,7 @@ impl Exposure {
     ) -> RgbaImage {
         self.display(color, stretch, levels, brightness, contrast, false)
     }
+
     pub fn display(
         &self,
         color: bool,
@@ -257,13 +280,18 @@ impl Exposure {
         } else {
             &self.raw_stats
         };
-        let (lo, hi) = levels.unwrap_or(if stretch { stats.levels } else { self.range });
+        let (lo, hi) = levels.unwrap_or(if stretch {
+            stats.levels
+        } else {
+            self.range
+        });
         let width = self.width.div_ceil(bin);
         let mut img = RgbaImage::new(width as u32, self.height.div_ceil(bin) as u32);
         let tone = |v: f64| {
             if hi <= lo {
                 return 128;
             }
+
             let z = ((v - lo) / (hi - lo)).clamp(0., 1.);
             let z = if stretch {
                 stats.gain * z / (1. + (stats.gain - 1.) * z)
@@ -276,6 +304,7 @@ impl Exposure {
             .enumerate()
             .for_each(|(row, line)| {
                 let y = self.height - row * bin - 1;
+
                 for (x, p) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                     let x = x * bin;
                     if bin == 2 && x + 1 < self.width && y > 0 {
@@ -290,13 +319,20 @@ impl Exposure {
                             p[3] = 255;
                             if let Some(m) = self.mosaic.filter(|_| color) {
                                 let mut channels = [0.; 3];
+
                                 for (k, v) in values.into_iter().enumerate() {
                                     channels[m[k ^ (((y - 1) % 2) * 2)]] += v;
                                 }
                                 channels[1] *= 0.5;
+
                                 for c in 0..3 {
                                     p[2 - c] = tone(
-                                        channels[c] - if stretch { self.offset[c] } else { 0. },
+                                        channels[c]
+                                            - if stretch {
+                                                self.offset[c]
+                                            } else {
+                                                0.
+                                            },
                                     );
                                 }
                             } else {
@@ -305,6 +341,7 @@ impl Exposure {
                             continue;
                         }
                     }
+
                     let v = self.samples[y * self.width + x];
                     if !v.is_finite() {
                         continue;
@@ -314,6 +351,7 @@ impl Exposure {
                         let own = m[x % 2 + 2 * (y % 2)];
                         let mut sum = [0.; 3];
                         let mut count = [0u8; 3];
+
                         for j in y.saturating_sub(1)..=(y + 1).min(self.height - 1) {
                             for i in x.saturating_sub(1)..=(x + 1).min(self.width - 1) {
                                 let c = m[i % 2 + 2 * (j % 2)];
@@ -324,13 +362,20 @@ impl Exposure {
                                 }
                             }
                         }
+
                         for c in 0..3 {
                             let a = if count[c] == 0 {
                                 v
                             } else {
                                 sum[c] / f64::from(count[c])
                             };
-                            p[2 - c] = tone(a - if stretch { self.offset[c] } else { 0. });
+                            p[2 - c] = tone(
+                                a - if stretch {
+                                    self.offset[c]
+                                } else {
+                                    0.
+                                },
+                            );
                         }
                     } else {
                         p[..3].fill(tone(v))
@@ -343,6 +388,7 @@ impl Exposure {
 
 fn header(file: &mut FitsFile) -> Result<Vec<String>> {
     let (mut n, mut free, mut status) = (0, 0, 0);
+
     // SAFETY: CFITSIO borrows the selected HDU for each call. FLEN_CARD is 81
     // including the terminating NUL, and no raw pointer escapes this function.
     unsafe {
@@ -353,6 +399,7 @@ fn header(file: &mut FitsFile) -> Result<Vec<String>> {
         "Cabeçalho inválido"
     );
     let mut cards = Vec::new();
+
     for i in 1..=n {
         let mut buf = [0u8; 81];
         unsafe {
@@ -366,6 +413,7 @@ fn header(file: &mut FitsFile) -> Result<Vec<String>> {
                 .into(),
         );
     }
+
     Ok(cards)
 }
 
@@ -374,12 +422,14 @@ fn open_disk(name: &str) -> Result<FitsFile> {
     let path = std::ffi::CString::new(name)?;
     let mut ptr = std::ptr::null_mut();
     let mut status = 0;
+
     // SAFETY: the CString is live for the call. Only a successful read-only
     // open transfers ownership to FitsFile. Close the handle on conversion error.
     unsafe {
         fitsio::sys::ffdkopn(&mut ptr, path.as_ptr(), 0, &mut status);
         fitsio::errors::check_status(status)?;
         ensure!(!ptr.is_null(), "Arquivo inválido");
+
         match FitsFile::from_raw(ptr, fitsio::FileOpenMode::READONLY) {
             Ok(f) => Ok(f),
             Err(e) => {
@@ -389,9 +439,11 @@ fn open_disk(name: &str) -> Result<FitsFile> {
         }
     }
 }
+
 fn read_samples(file: &mut FitsFile, n: usize) -> Result<Vec<f64>> {
     let mut values = vec![0.; n];
     let (mut any, mut status) = (0, 0);
+
     // SAFETY: the caller has checked the dimensions. The output buffer holds
     // exactly n doubles. Preserve BSCALE/BZERO and map undefined pixels to NaN.
     unsafe {
@@ -424,6 +476,7 @@ fn subset(
     let mut stride = [step.try_into()?; 2];
     let mut values = vec![0f64; w.div_ceil(step) * h.div_ceil(step)];
     let (mut any, mut status, mut null) = (0, 0, f64::NAN);
+
     // SAFETY: CFITSIO uses one-based inclusive corners. The output has exactly
     // ceil(w / step) * ceil(h / step) doubles, and both axes have positive strides.
     unsafe {
