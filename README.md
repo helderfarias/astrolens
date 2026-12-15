@@ -38,3 +38,9 @@ O alvo é `x86_64-pc-windows-msvc`. Para compilar em uma máquina Windows, use M
 - [Cargo.toml](Cargo.toml) centraliza versão, autoria e dependências compartilhadas. Os dois pacotes usam o mesmo Cargo.lock.
 
 A edição Go 1.0.1 foi preservada na branch `release-golang`. O [manual anterior em PDF](docs/archive/1.0.1/tutorial.pdf) descreve aquela interface. As versões compartilham classificações. Evite classificar a mesma pasta nos dois aplicativos simultaneamente.
+
+## Releases
+
+Baixe o ZIP para [macOS Apple Silicon ou Windows x64](https://github.com/helderfarias/astrolens/releases/latest) e extraia a pasta inteira. Os pacotes incluem a CFITSIO. O aplicativo macOS tem assinatura ad hoc e não é notarizado. O executável Windows não tem assinatura digital.
+
+Para publicar, atualize a versão em `workspace.package` e o `Cargo.lock`, registre as alterações na main e envie uma tag correspondente, como `v0.1.0`. O [workflow](.github/workflows/release.yml) testa e compila nas duas plataformas. Quando ambos os builds passam, publica os dois ZIPs e `SHA256SUMS.txt` no GitHub Releases.

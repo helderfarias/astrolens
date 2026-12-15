@@ -1,0 +1,70 @@
+name: AstroLens Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Conferir versão e preparar compilador
+        shell: bash
+        run: |
+          version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
+          test "$GITHUB_REF_NAME" = "v$version"
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - name: Testar e empacotar macOS ARM64
+        if: runner.os == 'macOS'
+        run: |
+          brew install pkg-config cfitsio
+          cargo test --locked --release --workspace
+          bash packaging/macos/release.sh
+
+      - name: Testar e empacotar Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/release.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstroLens-${{ matrix.os }}
+          path: bin/AstroLens-*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: AstroLens-*
+          merge-multiple: true
+
+      - name: Publicar pacotes e checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "AstroLens $GITHUB_REF_NAME" \
+            --notes "macOS Apple Silicon (assinatura ad hoc, sem notarização) e Windows x64 (sem assinatura digital). Extraia todo o ZIP antes de abrir o AstroLens." \
+            AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip SHA256SUMS.txt
