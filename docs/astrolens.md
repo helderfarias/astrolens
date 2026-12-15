@@ -1,20 +1,18 @@
-# AstroLens 1.0.1
+# AstroLens · Visualização FITS
 
-## Fluxo de inspeção
+O AstroLens abre os arquivos locais em modo de leitura. As classificações e o cache são independentes dos originais. Veja o [guia rápido](tutorial.md) para os comandos e atalhos.
 
-Abrir uma exposição, ajustar o contraste para revelar estruturas fracas, ampliar uma estrela e comparar a mesma região nas exposições seguintes. A aplicação funciona offline e abre os arquivos somente para leitura.
+## Comportamento
 
-A coluna esquerda apresenta miniaturas da sessão. A imagem central tem controles de brilho e stretch e um gráfico de comparação clicável. O inspetor reúne histograma, métricas centrais, níveis e cabeçalho pesquisável. Os painéis podem ser recolhidos individualmente.
+- Abrir uma pasta inicia a análise sem selecionar a primeira exposição. Abrir um arquivo carrega a exposição e identifica as demais na mesma pasta.
+- As extensões aceitas na galeria são FIT, FITS e FTS, em qualquer combinação de maiúsculas e minúsculas.
+- A leitura seleciona a primeira imagem 2D compatível. O cabeçalho e a amostra física pertencem à exposição selecionada.
+- As coordenadas começam em (1, 1) no canto inferior esquerdo. A prévia não aplica correção de orientação celeste.
+- Trocar de exposição preserva o enquadramento quando as dimensões coincidem. Uma mudança de dimensões reenquadra a imagem.
+- A triagem é manual. FWHM e possíveis rastros orientam a revisão. O filtro da galeria não restringe as categorias de exportação.
 
-## Comportamento observável
+## Limites
 
-- Abrir .fit, .fits ou .fts sem distinção de caixa. Listar os arquivos irmãos em ordem natural pelo nome. As setas esquerda e direita percorrem a lista sem voltar ao início.
-- Exibir a primeira imagem 2D suportada, inclusive após uma unidade primária vazia. Indicar o índice da unidade (HDU) e mostrar seus cartões de cabeçalho em ordem, com busca por chave.
-- Iniciar com a imagem inteira visível. Zoom centrado no cursor, arraste para deslocar e 1:1 para inspecionar pixels. Preservar zoom e centro ao trocar entre imagens de mesmas dimensões. Reenquadrar quando mudarem.
-- Mostrar coordenadas FITS a partir de (1,1) no canto inferior esquerdo, sem correção de orientação celeste. Consultar o valor físico antes do ajuste de contraste. Fora da imagem, limpar a leitura.
-- Calcular níveis automáticos por imagem. Ao aplicar os limites, passar ao modo manual. Fixar níveis reaplica os dois limites nas imagens seguintes para comparar brilho. Desmarcar restaura o automático.
-- Se a leitura falhar, mostrar nome e motivo, limpar a imagem e permitir avançar. Nunca identificar uma exposição com o nome de outra.
-
-## Recorte inicial
-
-Imagens monocromáticas 2D sem compressão com BITPIX 8, 16, 32, -32 e -64. Reconstruir cores de mosaicos Bayer reconhecidos com opção RAW. Informar formatos incompatíveis. Adiar cubos RGB, empilhamento, edição, catálogo e integração direta com ASIAIR.
+- CFITSIO em modo de leitura, primeira imagem 2D, amostras físicas em f64 e origem FITS embaixo à esquerda. A prévia aceita até 48 milhões de pixels e 16384 por eixo. Pixels BLANK ficam fora das estatísticas.
+- A CPU calcula percentis, histograma amostrado, interpolação Bayer e contraste em paralelo com Rayon. A GPU apresenta a textura e aplica zoom e deslocamento. Ao reduzir imagens grandes em pelo menos 2×, a prévia usa blocos de 2 × 2 pixels. Ao ampliar, o aplicativo volta à resolução original. A leitura do cursor sempre usa a amostra original.
+- O pacote macOS depende da instalação local da CFITSIO. A distribuição para Windows ainda precisa de validação nativa.

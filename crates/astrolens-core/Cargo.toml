@@ -1,0 +1,18 @@
+[package]
+name = "astrolens-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Leitura, análise, cache e triagem local de exposições FITS"
+
+[dependencies]
+anyhow.workspace = true
+dirs = "5"
+fitsio = "0.21"
+image.workspace = true
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+tempfile = "3"

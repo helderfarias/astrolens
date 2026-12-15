@@ -1,6 +1,4 @@
+/target/
 /bin/
+/dist/
 .DS_Store
-/astrolens.exe
-/icon_windows_amd64.syso
-
-/rust/target/

@@ -1,26 +1,41 @@
-# Arquitetura desktop
+# Arquitetura do AstroLens
 
-O ponto de entrada configura o Fyne. A janela coordena a sessão e os controles visuais. Os demais pacotes funcionam sem inicializar a interface.
+## Workspace
 
-- **internal/ui** monta a janela, o painel e a área de imagem. O estado visual pertence à thread do Fyne.
-- **internal/viewer** organiza a lista de arquivos em ordem natural e controla os limites da navegação.
-- **internal/fits** valida dimensões e lê o HDU selecionado com astrogo/fitsio. Frame conserva os bytes originais. At interpreta os tipos, BLANK, BSCALE e BZERO.
-- **internal/imaging** transforma coordenadas, calcula percentis 0,5 e 99,9, monta o histograma e renderiza em RGBA no tamanho da área visível.
+A dependência segue da aplicação para a biblioteca. A biblioteca não depende do GPUI. O Cargo.toml da raiz define a versão usada pelo Sobre e pelos metadados de empacotamento. Os binários e o cache de compilação ficam fora do Git.
 
-A janela mantém um trabalhador e um único pedido pendente. Uma nova solicitação cancela a anterior. A leitura em curso pode terminar, mas a publicação confere o contexto antes de atualizar o Fyne. Zoom e contraste reutilizam o quadro decodificado. O limite de 512 MiB se aplica ao quadro de entrada, não ao consumo total do processo.
+## Aplicação desktop
 
-## Cor
+`apps/desktop/src/main.rs` cria o aplicativo e a janela. O módulo `viewer` detém o estado da sessão, da apresentação e das tarefas em andamento.
 
-O pacote imaging interpreta BAYERPAT, XBAYROFF e YBAYROFF na ordem armazenada. A interpolação bilinear usa vizinhos válidos da matriz. Na redução de pelo menos 2×, a prévia combina células completas. A amostragem para o histograma inclui as quatro fases Bayer. O ajuste automático alinha as medianas dos canais com o verde e usa uma curva racional para posicionar o fundo perto de 20% do brilho máximo. Os pixels originais permanecem intactos.
+| Módulo | Responsabilidade |
+| --- | --- |
+| `layout` | Composição da janela, zoom, arraste e leitura do cursor |
+| `flow` | Seleção, filtros, reprodução, análise em segundo plano e exportação |
+| `gallery` | Grade, lista virtualizada, gráfico e miniaturas decodificadas |
+| `inspector` | Histograma, níveis e indicadores da exposição |
+| `controls` | Controles compartilhados e abertura dos diálogos |
+| `dialogs` | Modais com cabeçalho fixo, rolagem e isolamento das interações |
 
-## Sessão
+Toda tela adicional abre em modal. A sessão permanece montada sob a janela. A abertura pausa a reprodução e o fechamento descarta a edição não aplicada. A análise pode continuar em segundo plano.
 
-Uma segunda rotina percorre os arquivos sequencialmente, mantém miniaturas de 240 × 144 e resultados escalares e descarta o quadro após cada análise. O contexto da sessão impede publicar resultados de uma pasta anterior. A seleção principal usa a fila independente de renderização.
+## Biblioteca
 
-A estimativa de ruído usa 1,4826 vezes o desvio absoluto mediano na região central. Para Bayer, usa a média móvel de 2 × 2. Picos acima de sete vezes o ruído passam por uma estimativa de céu no perímetro de 13 × 13. Momentos de segunda ordem no interior estimam FWHM gaussiana e excentricidade. O inspetor apresenta as medianas dos candidatos aceitos. Gradientes, saturação, campos densos e baixa amostragem podem enviesar a medição.
+Em `crates/astrolens-core/src`, o módulo `exposure` lê imagens pela CFITSIO. Os valores físicos ficam em f64 e os pixels indefinidos são excluídos das estatísticas. As transformações de brilho, níveis e cor alteram apenas a prévia.
 
-## Triagem
+A leitura de uma pasta gera miniaturas por amostragem e usa um recorte central com até 1024 × 1024 pixels para análise. O mosaico Bayer exige uma margem adicional para interpolação. O módulo `quality` estima o ruído, os momentos das estrelas e o alinhamento de fontes alongadas. A análise de rastros é independente da medida de FWHM.
 
-O índice da sessão identifica a exposição original. A lista de índices visíveis liga filtro, miniaturas, reprodução e barras. A classificação fica separada das miniaturas atualizadas em segundo plano. Um JSON por pasta é substituído após gravar o arquivo temporário. A exportação captura os caminhos escolhidos e cria cada destino de forma exclusiva. O cancelamento é verificado entre blocos de até 4 MiB.
+O módulo `cache` associa PNG e JSON ao caminho do arquivo. Valida tamanho, data de modificação e resumo SHA-256 da miniatura. A sessão guarda caminhos e métricas. A interface carrega miniaturas visíveis sob demanda. A exposição completa é aberta apenas na seleção. Resultados de uma sessão anterior não podem substituir a atual.
 
-A detecção de rastros usa componentes conexos independentes da janela de FWHM. Aplica um limiar local por blocos de 64 pixels e calcula os eixos de cada componente por momentos geométricos. O alerta exige pelo menos três fontes alongadas com eixos alinhados em cerca de 15 graus de tolerância, representando pelo menos um terço das fontes candidatas. É uma heurística de revisão e pode sinalizar estruturas não estelares.
+O módulo `session` organiza os arquivos em ordem natural e mantém as classificações em JSON por pasta. A gravação usa arquivo temporário e substituição. A exportação copia os originais sem sobrescrever arquivos existentes.
+
+## Validação
+
+Execute `make test` para verificar os dois pacotes. Os testes sintéticos ficam junto aos módulos e em `crates/astrolens-core/tests`. A variável opcional `ASTROLENS_SAMPLE` inclui um FITS local na comparação entre análise completa e parcial.
+
+Após `make build`, os comandos abaixo verificam a janela nativa em modo de desenvolvimento. O primeiro encerra após renderizar a exposição. O segundo confere a análise da pasta sem abrir uma imagem completa.
+
+```sh
+ASTROLENS_SMOKE=1 target/debug/astrolens "/caminho/imagem.fit"
+ASTROLENS_SCAN_SMOKE=1 target/debug/astrolens "/caminho/pasta"
+```
