@@ -1,13 +1,22 @@
 name: AstroLens Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag existente para publicar
+        required: true
+        type: string
   push:
     tags: ['v*.*.*']
 
 permissions:
   contents: read
 
-concurrency: release-${{ github.ref }}
+concurrency: release-${{ inputs.tag || github.ref_name }}
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build:
@@ -20,13 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Conferir versão e preparar compilador
         shell: bash
         run: |
           version=$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$RELEASE_TAG" = "v$version"
           rustup update stable --no-self-update
           rustup default stable
 
@@ -64,7 +74,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "AstroLens $GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "AstroLens $RELEASE_TAG" \
             --notes "macOS Apple Silicon (assinatura ad hoc, sem notarização) e Windows x64 (sem assinatura digital). Extraia todo o ZIP antes de abrir o AstroLens." \
             AstroLens-macOS-arm64.zip AstroLens-Windows-x64.zip SHA256SUMS.txt
