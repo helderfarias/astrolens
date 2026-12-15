@@ -7,4 +7,5 @@ Leia README.md, docs/architecture.md, docs/astrolens.md e .agents/skills/softwar
 - Use construtores explícitos, pacotes pequenos e testes junto ao código.
 - Prefira funções multilinha. Separe blocos lógicos com linha em branco e mantenha o erro junto à operação.
 - Trabalhe no comportamento solicitado pelo usuário. Evite camadas sem responsabilidade concreta.
+- Abra toda tela extra em uma janela modal sobre o visualizador. Preserve o contexto da sessão, bloqueie a interação com o fundo e ofereça Fechar e Esc.
 - Não faça commit ou push sem solicitação explícita.

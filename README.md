@@ -1,5 +1,7 @@
 # AstroLens 1.0.1
 
+[Protótipo Rust com GPUI](rust/README.md) • Execute com `make rust-run`.
+
 Visualizador desktop de exposições FITS em Go e Fyne. Trabalha localmente e abre os originais apenas para leitura.
 
 [Tutorial ilustrado](docs/tutorial.md) · [Baixar tutorial em PDF](docs/tutorial.pdf)
