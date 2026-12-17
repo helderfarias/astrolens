@@ -15,4 +15,4 @@ O AstroLens abre os arquivos locais em modo de leitura. As classificações e o 
 
 - CFITSIO em modo de leitura, primeira imagem 2D, amostras físicas em f64 e origem FITS embaixo à esquerda. A prévia aceita até 48 milhões de pixels e 16384 por eixo. Pixels BLANK ficam fora das estatísticas.
 - A CPU calcula percentis, histograma amostrado, interpolação Bayer e contraste em paralelo com Rayon. A GPU apresenta a textura e aplica zoom e deslocamento. Ao reduzir imagens grandes em pelo menos 2×, a prévia usa blocos de 2 × 2 pixels. Ao ampliar, o aplicativo volta à resolução original. A leitura do cursor sempre usa a amostra original.
-- O pacote macOS depende da instalação local da CFITSIO. A distribuição para Windows ainda precisa de validação nativa.
+- Os ZIPs de release para macOS ARM64 e Windows x64 incluem a CFITSIO. Para compilar localmente, consulte o README.

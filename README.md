@@ -2,7 +2,7 @@
 
 Aplicativo desktop para inspecionar exposições FITS, comparar a qualidade das estrelas e exportar os arquivos selecionados. O processamento é local e preserva os originais.
 
-[Guia rápido](docs/tutorial.md) · [Formatos e limites](docs/astrolens.md) · [Arquitetura](docs/architecture.md)
+[Guia em Markdown](docs/tutorial.md) · [Guia em PDF](docs/tutorial.pdf) · [Formatos e limites](docs/astrolens.md) · [Arquitetura](docs/architecture.md)
 
 ## Desenvolvimento no macOS
 
