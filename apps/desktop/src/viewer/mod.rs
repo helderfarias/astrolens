@@ -1,14 +1,17 @@
+mod analysis;
 mod controls;
 mod dialogs;
 mod flow;
 mod gallery;
 mod inspector;
 mod layout;
+mod planner;
+use astrolens_core::snr::Inputs;
 
 use astrolens_core::{
     Exposure,
     quality::{Quality, limits},
-    session::{LABELS, Reviews, name},
+    session::{LABELS, SessionReviews},
 };
 use controls::*;
 use dialogs::{Field, Modal};
@@ -46,9 +49,12 @@ pub(super) struct Viewer {
     notice_page: usize,
     modal_error: String,
     edit: Option<Field>,
+    analysis: analysis::Analysis,
+    plan: Inputs,
     input: String,
     search: String,
 
+    discovery: Option<Task<()>>,
     generation: u64,
     clock: u64,
     exporting: Option<Arc<AtomicBool>>,
@@ -102,9 +108,12 @@ impl Viewer {
             notice_page: 0,
             modal_error: String::new(),
             edit: None,
+            analysis: Default::default(),
+            plan: Inputs::default(),
             input: String::new(),
             search: String::new(),
 
+            discovery: None,
             generation: 0,
             clock: 0,
             exporting: None,
@@ -225,6 +234,7 @@ impl Viewer {
     }
 
     fn close_modal(&mut self) {
+        self.analysis = Default::default();
         self.modal = None;
         self.modal_error.clear();
         self.edit = None;
@@ -295,6 +305,24 @@ impl Viewer {
             .replace(',', ".")
             .parse::<f64>()
             .unwrap_or(f64::NAN);
+        if field == Field::Goal {
+            if val.is_finite() && val > 0. {
+                self.analysis.goal = val;
+                self.edit = None;
+            } else {
+                self.modal_error = "Informe uma meta positiva.".into();
+            }
+            return;
+        }
+        if let Field::Plan(key) = field {
+            if !val.is_finite() {
+                self.modal_error = "Digite um número válido.".into();
+                return;
+            }
+            *key.value(&mut self.plan) = Some(val);
+            self.edit = None;
+            return;
+        }
         let (lo, hi) = self.effective();
 
         match field {

@@ -1,5 +1,5 @@
 use super::*;
-use astrolens_core::session::{browse, export};
+use astrolens_core::session::{Discovery, discover, export_tree};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -18,7 +18,8 @@ pub struct Session {
     pub done: usize,
     pub hits: usize,
 
-    pub review: Reviews,
+    pub root: PathBuf,
+    pub review: SessionReviews,
     pub rating: usize,
     pub quality: usize,
     pub metric: usize,
@@ -43,6 +44,13 @@ pub struct Session {
 }
 
 impl Session {
+    pub fn relative<'a>(&self, path: &'a std::path::Path) -> &'a str {
+        path.strip_prefix(&self.root)
+            .unwrap_or(path)
+            .to_str()
+            .unwrap_or("Caminho inválido")
+    }
+
     pub fn value(&self, i: usize) -> f64 {
         let q = self.items[i].q;
         if self.metric != 0 {
@@ -133,15 +141,44 @@ impl Session {
 
 impl Viewer {
     pub fn open(&mut self, input: PathBuf, cx: &mut Context<Self>) {
-        let folder = input.is_dir();
-        let (paths, index) = match browse(&input) {
-            Ok(r) => r,
-            Err(e) => {
-                self.message = e.to_string();
+        self.message = "Buscando arquivos FITS…".into();
+        self.session.play = false;
+        cx.notify();
+        // Replacing the task drops the previous continuation on a newer open.
+        self.discovery = Some(cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    discover(&input).map(|found| {
+                        let (review, errors) = SessionReviews::open(&found.paths);
+                        (found, review, errors)
+                    })
+                })
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                match result {
+                    Ok((found, review, errors)) => v.start_session(found, review, errors, cx),
+                    Err(e) => v.message = e.to_string(),
+                }
                 cx.notify();
-                return;
-            }
-        };
+            });
+        }));
+    }
+
+    fn start_session(
+        &mut self,
+        found: Discovery,
+        review: SessionReviews,
+        errors: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let Discovery {
+            root,
+            folder,
+            paths,
+            index,
+            skipped,
+        } = found;
         self.generation += 1;
         self.clock += 1;
         self.close_modal();
@@ -149,11 +186,11 @@ impl Viewer {
         self.message.clear();
         self.reset();
         self.thumbs = Thumbnails::new(cx);
-        let review = Reviews::open(paths[0].parent().unwrap()).unwrap_or_else(|e| {
-            self.message = format!("Triagem indisponível · {e}");
-            Reviews::default()
-        });
+        if skipped > 0 || errors > 0 {
+            self.message = format!("{skipped} entradas inacessíveis · {errors} pastas sem triagem");
+        }
         self.session = Session {
+            root,
             items: paths
                 .iter()
                 .map(|p| Item {
@@ -173,6 +210,11 @@ impl Viewer {
             self.show_sheet(cx);
         } else {
             self.select(index, cx);
+        }
+
+        if folder && std::env::var_os("ASTROLENS_ANALYSIS_SMOKE").is_some() {
+            self.modal = Some(Modal::Analysis);
+            self.analyze(cx);
         }
 
         let generation = self.generation;
@@ -405,6 +447,7 @@ impl Viewer {
             return;
         }
 
+        let root = self.session.root.clone();
         let picker = cx.prompt_for_paths(PathPromptOptions {
             files: !folder,
             directories: folder,
@@ -454,7 +497,7 @@ impl Viewer {
             let (tx, rx) = std::sync::mpsc::channel();
             let total = paths.len();
             let job = cx.background_executor().spawn(async move {
-                export(&paths, &dir, &flag, |n| {
+                export_tree(&paths, &root, &dir, &flag, |n| {
                     let _ = tx.send(n);
                 })
             });

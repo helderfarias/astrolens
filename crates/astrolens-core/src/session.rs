@@ -38,37 +38,107 @@ fn natural(s: &str) -> String {
     key
 }
 
+pub struct Discovery {
+    pub root: PathBuf,
+    pub folder: bool,
+    pub paths: Vec<PathBuf>,
+    pub index: usize,
+    pub skipped: usize,
+}
+
 pub fn browse(input: &Path) -> Result<(Vec<PathBuf>, usize)> {
+    let found = discover(input)?;
+    Ok((found.paths, found.index))
+}
+
+fn calibration_name(path: &Path) -> bool {
+    name(path)
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .any(|part| {
+            let lower = part.to_ascii_lowercase();
+            let label = lower.strip_prefix("master").unwrap_or(&lower);
+            matches!(
+                label.trim_end_matches('s'),
+                "dark" | "flat" | "darkflat" | "flatdark" | "darkframe" | "flatframe" | "flatfield"
+            )
+        })
+}
+
+pub fn discover(input: &Path) -> Result<Discovery> {
     let input = std::path::absolute(input)?;
     let folder = input.is_dir();
-    let dir = if folder {
-        input.as_path()
+    let root = if folder {
+        input.clone()
     } else {
-        input.parent().context("Caminho inválido")?
+        input
+            .parent()
+            .context("Caminho inválido")?
+            .to_owned()
     };
-    let mut paths = vec![];
-
-    for entry in fs::read_dir(dir)? {
-        let p = entry?.path();
-        if p.is_file()
-            && p.extension()
-                .and_then(|v| v.to_str())
-                .is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "fit" | "fits" | "fts"))
-        {
-            paths.push(p);
+    ensure!(
+        !folder || !calibration_name(&root),
+        "Pasta de darks ou flats ignorada"
+    );
+    let mut pending = vec![root.clone()];
+    let mut paths = Vec::new();
+    let mut skipped = 0;
+    while let Some(dir) = pending.pop() {
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if dir == root => return Err(e.into()),
+            Err(_) => {
+                skipped += 1;
+                continue;
+            }
+        };
+        for entry in entries {
+            let Ok((path, kind)) = entry.and_then(|e| Ok((e.path(), e.file_type()?))) else {
+                skipped += 1;
+                continue;
+            };
+            // Do not follow directory links back to ancestors or outside the tree.
+            if folder && kind.is_dir() && !calibration_name(&path) {
+                pending.push(path);
+            } else if kind.is_file()
+                && path
+                    .extension()
+                    .and_then(|v| v.to_str())
+                    .is_some_and(|v| {
+                        matches!(v.to_ascii_lowercase().as_str(), "fit" | "fits" | "fts")
+                    })
+            {
+                // Keep unreadable files visible so the gallery can report the read error.
+                if path == input
+                    || !(calibration_name(&path)
+                        || crate::exposure::is_dark_or_flat(&path).unwrap_or(false))
+                {
+                    paths.push(path);
+                }
+            }
         }
     }
-
     if !folder && !paths.contains(&input) {
         paths.push(input.clone());
     }
-    ensure!(!paths.is_empty(), "Pasta sem arquivos FITS");
-    paths.sort_by_cached_key(|p| (natural(name(p)), name(p).to_owned()));
+    ensure!(
+        !paths.is_empty(),
+        "Nenhum FITS encontrado após ignorar darks e flats · {skipped} entradas inacessíveis"
+    );
+    paths.sort_by_cached_key(|p| {
+        let relative = p.strip_prefix(&root).unwrap_or(p);
+        (natural(&relative.to_string_lossy()), relative.to_path_buf())
+    });
     let index = paths
         .iter()
         .position(|p| p == &input)
         .unwrap_or(0);
-    Ok((paths, index))
+    Ok(Discovery {
+        root,
+        folder,
+        paths,
+        index,
+        skipped,
+    })
 }
 
 #[derive(Default)]
@@ -141,8 +211,87 @@ impl Reviews {
     }
 }
 
+#[derive(Default)]
+pub struct SessionReviews(BTreeMap<PathBuf, Reviews>);
+
+impl SessionReviews {
+    pub fn open(paths: &[PathBuf]) -> (Self, usize) {
+        Self::load(paths, Reviews::open)
+    }
+
+    fn load(paths: &[PathBuf], open: impl Fn(&Path) -> Result<Reviews>) -> (Self, usize) {
+        let mut reviews = Self::default();
+        let mut errors = 0;
+        for dir in paths.iter().filter_map(|p| p.parent()) {
+            if !reviews.0.contains_key(dir) {
+                let values = open(dir).unwrap_or_else(|_| {
+                    errors += 1;
+                    Reviews::default()
+                });
+                reviews.0.insert(dir.to_owned(), values);
+            }
+        }
+        (reviews, errors)
+    }
+
+    pub fn state(&self, path: &Path) -> usize {
+        path.parent()
+            .and_then(|dir| self.0.get(dir))
+            .map_or(0, |r| r.state(path))
+    }
+
+    pub fn save(&mut self, paths: &[PathBuf], rating: usize) -> Result<()> {
+        ensure!(!paths.is_empty(), "Nada selecionado");
+        let mut batches: BTreeMap<&Path, Vec<PathBuf>> = BTreeMap::new();
+        for path in paths {
+            let dir = path.parent().context("Caminho inválido")?;
+            ensure!(
+                self.0
+                    .get(dir)
+                    .is_some_and(|r| r.file.parent().is_some()),
+                "Triagem indisponível em {}",
+                dir.display()
+            );
+            batches.entry(dir).or_default().push(path.clone());
+        }
+        for (dir, batch) in batches {
+            self.0
+                .get_mut(dir)
+                .context("Sessão alterada")?
+                .save(&batch, rating)
+                .with_context(|| {
+                    format!(
+                        "Falha em {}. Pastas anteriores podem ter sido salvas",
+                        dir.display()
+                    )
+                })?;
+        }
+        Ok(())
+    }
+}
+
 pub fn export(
     paths: &[PathBuf],
+    dir: &Path,
+    cancel: &AtomicBool,
+    progress: impl Fn(usize),
+) -> String {
+    copy_files(paths, None, dir, cancel, progress)
+}
+
+pub fn export_tree(
+    paths: &[PathBuf],
+    root: &Path,
+    dir: &Path,
+    cancel: &AtomicBool,
+    progress: impl Fn(usize),
+) -> String {
+    copy_files(paths, Some(root), dir, cancel, progress)
+}
+
+fn copy_files(
+    paths: &[PathBuf],
+    root: Option<&Path>,
     dir: &Path,
     cancel: &AtomicBool,
     progress: impl Fn(usize),
@@ -154,7 +303,29 @@ pub fn export(
     for (i, p) in paths.iter().enumerate() {
         let mut copy = || -> Result<()> {
             let mut src = fs::File::open(p)?;
-            let mut tmp = NamedTempFile::new_in(dir)?;
+            let relative = match root {
+                Some(root) => p.strip_prefix(root)?,
+                None => Path::new(p.file_name().context("Arquivo inválido")?),
+            };
+            let mut parent = dir.to_owned();
+            for component in relative
+                .parent()
+                .context("Caminho inválido")?
+                .components()
+            {
+                let std::path::Component::Normal(part) = component else {
+                    anyhow::bail!("Caminho inválido")
+                };
+                parent.push(part);
+                match fs::create_dir(&parent) {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        ensure!(fs::symlink_metadata(&parent)?.is_dir(), "Destino inválido");
+                    }
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            let mut tmp = NamedTempFile::new_in(&parent)?;
 
             loop {
                 if cancel.load(Ordering::Relaxed) {
@@ -168,7 +339,7 @@ pub fn export(
                 tmp.write_all(&buf[..n])?;
             }
 
-            match tmp.persist_noclobber(dir.join(p.file_name().context("Arquivo inválido")?)) {
+            match tmp.persist_noclobber(dir.join(relative)) {
                 Ok(_) => copied += 1,
                 Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => skipped += 1,
                 Err(e) => return Err(e.into()),
@@ -193,6 +364,39 @@ pub fn export(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_sessions_keep_duplicate_names_independent() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path();
+        let files = ["night2/Ha/a.fit", "night10/Ha/a.fit", "z.FiTs"];
+        for file in files {
+            let path = dir.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, file).unwrap();
+        }
+        fs::write(dir.join("night2/Ha/b.txt"), "ignored").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir, dir.join("night2/loop")).unwrap();
+        let (paths, _) = browse(dir).unwrap();
+        assert_eq!(paths, files.map(|f| dir.join(f)));
+        let config = tempfile::tempdir().unwrap();
+        let load = || SessionReviews::load(&paths, |folder| Reviews::read(config.path(), folder)).0;
+        let mut r = load();
+        r.save(&paths, 1).unwrap();
+        r.save(&paths[..1], 3).unwrap();
+        let saved = load();
+        assert_eq!(saved.state(&paths[0]), 3);
+        assert_eq!(saved.state(&paths[1]), 1);
+        let dest = tempfile::tempdir().unwrap();
+        let copy = || export_tree(&paths, dir, dest.path(), &AtomicBool::new(false), |_| {});
+        assert!(copy().starts_with("3 copiados"));
+        assert!(copy().contains("3 existentes"));
+        for f in files {
+            assert_eq!(fs::read_to_string(dest.path().join(f)).unwrap(), f);
+        }
+        assert_eq!(browse(&dir.join("z.FiTs")).unwrap().0.len(), 1);
+    }
 
     #[test]
     fn review_and_copy() {

@@ -8,6 +8,8 @@ static NOTICES: std::sync::LazyLock<Vec<&str>> = std::sync::LazyLock::new(|| {
 
 #[derive(PartialEq, Clone, Copy)]
 pub(super) enum Modal {
+    Analysis,
+    Planner,
     Table,
     Limit,
     Batch,
@@ -21,6 +23,8 @@ pub(super) enum Modal {
 impl Modal {
     fn layout(self, w: f32, h: f32) -> (&'static str, f32, f32) {
         let (title, width, height): (&str, f32, f32) = match self {
+            Self::Analysis => ("Análise da sessão", 790., 640.),
+            Self::Planner => ("Planejar integração · SNR por pixel", 650., 620.),
             Self::Export => ("Exportar originais", 480., 382.),
             Self::About => ("Sobre o AstroLens", 440., 290.),
             Self::Notices => ("Licenças de terceiros", 840., 650.),
@@ -36,6 +40,8 @@ impl Modal {
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Field {
+    Goal,
+    Plan(planner::Parameter),
     Scale,
     Max,
     Black,
@@ -44,7 +50,7 @@ pub(super) enum Field {
 }
 
 impl Viewer {
-    fn field(
+    pub(super) fn field(
         &self,
         cx: &Context<Self>,
         id: &'static str,
@@ -147,6 +153,8 @@ impl Viewer {
             .gap_3();
 
         match modal {
+            Modal::Analysis => self.analysis_content(body, cx),
+            Modal::Planner => self.planner(body, cx),
             Modal::About => self.about_content(body, cx),
             Modal::Notices => body.child(
                 div()
@@ -436,7 +444,7 @@ impl Viewer {
                     .cursor_pointer()
                     .bg(rgb(PANEL))
                     .hover(|s| s.bg(rgb(0x223752)))
-                    .child(label(format!("{}    {}", i + 1, name(&t.path))))
+                    .child(label(format!("{}    {}", i + 1, s.relative(&t.path))))
                     .child(
                         div()
                             .w(px(66.))
@@ -495,6 +503,8 @@ mod modal_tests {
     #[test]
     fn dialogs_fit_small_windows_and_have_titles() {
         for modal in [
+            Modal::Analysis,
+            Modal::Planner,
             Modal::Export,
             Modal::About,
             Modal::Notices,

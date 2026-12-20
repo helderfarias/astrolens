@@ -126,7 +126,9 @@ impl Exposure {
             let mut info = vec![("HDU".to_string(), i.to_string())];
 
             for k in [
-                "OBJECT", "FILTER", "EXPTIME", "GAIN", "CCD-TEMP", "INSTRUME", "FOCALLEN", "XPIXSZ",
+                "OBJECT", "FILTER", "EXPTIME", "EXPOSURE", "EGAIN", "RDNOISE", "READNOIS", "GAIN",
+                "CCD-TEMP", "INSTRUME", "FOCALLEN", "XPIXSZ", "IMAGETYP", "FRAME", "XBINNING",
+                "YBINNING", "BUNIT",
             ] {
                 if let Ok(v) = hdu.read_key::<String>(&mut file, k) {
                     info.push((k.to_string(), v))
@@ -418,6 +420,33 @@ fn header(file: &mut FitsFile) -> Result<Vec<String>> {
 }
 
 // Use the literal disk path so brackets never trigger CFITSIO filters.
+/// Inspect only the primary header and the first usable image, without decoding pixels.
+pub(crate) fn is_dark_or_flat(path: &Path) -> Result<bool> {
+    let mut file = open_disk(
+        path.to_str()
+            .ok_or_else(|| anyhow::anyhow!("Caminho inválido"))?,
+    )?;
+    for i in 0..file.num_hdus()? {
+        let hdu = file.hdu(i)?;
+        let image = matches!(&hdu.info,HduInfo::ImageInfo{shape,..} if shape.len()==2 && !shape.contains(&0));
+        if i != 0 && !image {
+            continue;
+        }
+        for key in ["IMAGETYP", "FRAME", "IMAGETYPE", "OBSTYPE"] {
+            if let Ok(value) = hdu.read_key::<String>(&mut file, key) {
+                let value = value.to_ascii_uppercase();
+                if value.contains("DARK") || value.contains("FLAT") {
+                    return Ok(true);
+                }
+            }
+        }
+        if image {
+            break;
+        }
+    }
+    Ok(false)
+}
+
 fn open_disk(name: &str) -> Result<FitsFile> {
     let path = std::ffi::CString::new(name)?;
     let mut ptr = std::ptr::null_mut();

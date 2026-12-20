@@ -55,13 +55,21 @@ pub fn modal_button(
     title: &'static str,
     p: Modal,
 ) -> Stateful<Div> {
-    btn(cx, id, title, false, move |v, _| {
+    btn(cx, id, title, false, move |v, cx| {
         v.edit = None;
         v.session.play = false;
         v.modal = Some(p);
         v.modal_error.clear();
         v.drag = None;
         v.slider = None;
+        if p == Modal::Analysis {
+            v.analyze(cx);
+        }
+        if p == Modal::Planner
+            && let Some(frame) = &v.frame
+        {
+            v.plan = Inputs::from_frame(frame);
+        }
         if p == Modal::Batch {
             v.session.include = false;
             v.session.all =

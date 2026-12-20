@@ -87,7 +87,7 @@ pub fn limits(mut values: Vec<f64>) -> (f64, f64) {
     )
 }
 
-fn median(v: &mut [f64]) -> f64 {
+pub(crate) fn median(v: &mut [f64]) -> f64 {
     if v.is_empty() {
         return 0.;
     }
@@ -95,7 +95,7 @@ fn median(v: &mut [f64]) -> f64 {
         .1
 }
 
-fn background(mut v: Vec<f64>) -> (f64, f64) {
+pub(crate) fn background(mut v: Vec<f64>) -> (f64, f64) {
     let sky = median(&mut v);
 
     for a in &mut v {

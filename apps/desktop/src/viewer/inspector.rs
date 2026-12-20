@@ -127,7 +127,14 @@ impl Viewer {
                 ));
         }
 
-        side = side.child(heading("Qualidade"));
+        side = side
+            .child(heading("Qualidade"))
+            .child(modal_button(
+                cx,
+                "planner",
+                "Planejar integração · SNR",
+                Modal::Planner,
+            ));
         if s.index < s.done {
             let q = s.items[s.index].q;
 

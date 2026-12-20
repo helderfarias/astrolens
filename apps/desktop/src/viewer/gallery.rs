@@ -64,7 +64,7 @@ impl Viewer {
                                                     "●"
                                                 }),
                                         )
-                                        .child(label(name(&item.path))),
+                                        .child(label(v.session.relative(&item.path))),
                                 )
                                 .on_click(cx.listener(move |v, _, _, cx| v.select(i, cx))),
                         );
@@ -181,7 +181,11 @@ impl Viewer {
                                 PANEL
                             }))
                             .child(pic)
-                            .child(div().truncate().child(name(&t.path).to_owned()))
+                            .child(
+                                div()
+                                    .truncate()
+                                    .child(v.session.relative(&t.path).to_owned()),
+                            )
                             .child(
                                 row()
                                     .child(

@@ -39,3 +39,5 @@ Após `make build`, os comandos abaixo verificam a janela nativa em modo de dese
 ASTROLENS_SMOKE=1 target/debug/astrolens "/caminho/imagem.fit"
 ASTROLENS_SCAN_SMOKE=1 target/debug/astrolens "/caminho/pasta"
 ```
+
+A análise sob demanda em `viewer/analysis` percorre a sessão completa, uma exposição por vez. O núcleo `analysis` acumula medidas por grupo. A tarefa pertence ao modal e verifica a geração antes de publicar o resultado. Para verificar a janela com uma pasta de teste, execute `ASTROLENS_ANALYSIS_SMOKE=1 target/debug/astrolens "/caminho/pasta"`. O aplicativo encerra após apresentar o relatório.

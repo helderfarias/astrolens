@@ -6,3 +6,5 @@ pub mod quality;
 pub mod session;
 
 pub use exposure::Exposure;
+pub mod analysis;
+pub mod snr;

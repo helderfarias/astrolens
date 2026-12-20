@@ -154,13 +154,14 @@ impl Viewer {
         let filename = self
             .path
             .as_deref()
-            .map(name)
+            .map(|path| self.session.relative(path))
             .unwrap_or(if loaded {
                 "Miniaturas"
             } else {
                 "Visualizador FITS"
             });
         let mut top = row()
+            .flex_wrap()
             .bg(rgb(PANEL))
             .p_2()
             .gap_2()
@@ -187,6 +188,7 @@ impl Viewer {
                         v.inspector = false;
                     }
                 }))
+                .child(modal_button(cx, "analyze", "Analisar", Modal::Analysis))
                 .child(btn(cx, "graph", "Gráfico", self.chart, |v, _| {
                     v.chart = !v.chart
                 }))
@@ -383,6 +385,18 @@ impl Render for Viewer {
 
         if let Some(modal) = self.modal {
             root = root.child(self.dialog(modal, window, cx));
+            if let Some(report) = &self.analysis.report
+                && std::env::var_os("ASTROLENS_ANALYSIS_SMOKE").is_some()
+            {
+                assert_eq!(report.done, self.session.items.len());
+                eprintln!(
+                    "Análise concluída · {} arquivos · {} grupos · {} falhas",
+                    report.done,
+                    report.groups.len(),
+                    report.errors.len()
+                );
+                window.on_next_frame(|_, cx| cx.quit());
+            }
         }
         root
     }

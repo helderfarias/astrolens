@@ -14,7 +14,7 @@ Baixe o ZIP em [GitHub Releases](https://github.com/helderfarias/astrolens/relea
 
 ### Escolha a pasta de captura
 
-Clique em **Pasta** ou arraste uma pasta para a janela. O AstroLens lista arquivos .fit, .fits e .fts em ordem natural. A barra superior acompanha a análise. Clique numa miniatura para carregar a exposição completa.
+Clique em **Pasta** ou arraste uma pasta para a janela. O AstroLens busca arquivos .fit, .fits e .fts na raiz e em todas as subpastas, em ordem natural. A galeria mostra os caminhos relativos. A busca ignora links simbólicos, pastas e arquivos identificados como dark ou flat pelo nome ou pelo tipo no cabeçalho FITS. Para inspecionar uma calibração específica, use **Abrir FITS**. A barra superior acompanha a análise. Clique numa miniatura para carregar a exposição completa.
 
 Com **Abrir FITS**, a imagem escolhida abre diretamente e os demais arquivos da pasta entram na sessão. Para voltar à grade e liberar a imagem aberta, clique em **‹ Miniaturas** ou pressione **Esc**.
 
@@ -96,7 +96,7 @@ A confirmação substitui classificações anteriores nos arquivos incluídos, i
 
 ### Copie os originais
 
-Abra **Exportar** e selecione as categorias. Para levar as boas e as favoritas, marque **Aprovadas** e **Favoritas**. Confira a quantidade, clique em **Escolher destino** e selecione a pasta. Arquivos existentes são preservados. **Cancelar** mantém as cópias já concluídas.
+Abra **Exportar** e selecione as categorias. Para levar as boas e as favoritas, marque **Aprovadas** e **Favoritas**. Confira a quantidade, clique em **Escolher destino** e selecione a pasta. A exportação mantém as subpastas relativas à raiz. Arquivos existentes são preservados. **Cancelar** mantém as cópias já concluídas.
 
 > Atenção · Exportar considera a sessão inteira, mesmo com a galeria filtrada. Revise os rastros já aprovados. Os ajustes de cor e contraste não são aplicados às cópias.
 
